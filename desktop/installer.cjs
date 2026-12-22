@@ -16,7 +16,7 @@
 
 const { createHash } = require('node:crypto');
 const { createReadStream, createWriteStream, existsSync, statSync } = require('node:fs');
-const { mkdir, rename, rm, readdir, stat } = require('node:fs/promises');
+const { mkdir, rename, rm, readdir, stat, cp } = require('node:fs/promises');
 const { join, dirname } = require('node:path');
 const { pipeline } = require('node:stream/promises');
 const { spawn } = require('node:child_process');
@@ -95,6 +95,33 @@ function extract(archivePath, intoDir) {
   });
 }
 
+/**
+ * Move one path to another, surviving Windows.
+ *
+ * Renaming a DIRECTORY on Windows fails with EPERM whenever anything holds a
+ * handle on it -- Defender scanning what was just unpacked, the search
+ * indexer, Explorer -- and that is routine immediately after extracting an
+ * archive. It is usually transient, so retry with a short backoff;
+ * electron-builder hits the same fault on this very machine and logs
+ * "directory rename failed, retrying" before succeeding.
+ *
+ * If it never clears, copy and delete instead. Slower, but a first-run
+ * install that takes a few seconds longer beats one that fails outright.
+ */
+async function move(from, to) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      await rename(from, to);
+      return;
+    } catch (error) {
+      if (error.code !== 'EPERM' && error.code !== 'EBUSY' && error.code !== 'EACCES') throw error;
+      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+    }
+  }
+  await cp(from, to, { recursive: true, force: true });
+  await rm(from, { recursive: true, force: true });
+}
+
 /** Archives wrap their payload in one top folder; lift it out. */
 async function stripRoot(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
@@ -102,7 +129,7 @@ async function stripRoot(dir) {
   if (entries.length !== 1 || folders.length !== 1) return;
   const inner = join(dir, folders[0].name);
   for (const entry of await readdir(inner)) {
-    await rename(join(inner, entry), join(dir, entry));
+    await move(join(inner, entry), join(dir, entry));
   }
   await rm(inner, { recursive: true, force: true });
 }
@@ -142,13 +169,30 @@ async function installEngines({ manifest, enginesRoot, cacheDir, report = () => 
       await mkdir(cacheDir, { recursive: true });
       const archive = join(cacheDir, `${engine.id}${engine.archive === '7z' ? '.7z' : '.zip'}`);
 
-      report({ id: engine.id, name: engine.name, phase: 'download', received: 0, total: engine.approxBytes });
-      await download(engine.url, archive, (received, total) => {
-        report({ id: engine.id, name: engine.name, phase: 'download', received, total: total || engine.approxBytes });
-      });
+      // A previous attempt may have downloaded this already and then failed
+      // while unpacking. Re-fetching 363 MB to redo an extract is a miserable
+      // thing to do to someone on a metered connection, so trust the cached
+      // archive -- but only if it still hashes to the manifest value.
+      let digest = null;
+      if (existsSync(archive)) {
+        report({ id: engine.id, name: engine.name, phase: 'verify' });
+        const cached = await sha256(archive);
+        if (cached === engine.sha256.toLowerCase()) {
+          digest = cached;
+        } else {
+          await rm(archive, { force: true });
+        }
+      }
 
-      report({ id: engine.id, name: engine.name, phase: 'verify' });
-      const digest = await sha256(archive);
+      if (!digest) {
+        report({ id: engine.id, name: engine.name, phase: 'download', received: 0, total: engine.approxBytes });
+        await download(engine.url, archive, (received, total) => {
+          report({ id: engine.id, name: engine.name, phase: 'download', received, total: total || engine.approxBytes });
+        });
+
+        report({ id: engine.id, name: engine.name, phase: 'verify' });
+        digest = await sha256(archive);
+      }
       if (digest !== engine.sha256.toLowerCase()) {
         await rm(archive, { force: true });
         throw new Error(`checksum mismatch: expected ${engine.sha256.toLowerCase().slice(0, 16)}…, got ${digest.slice(0, 16)}…`);
@@ -170,7 +214,7 @@ async function installEngines({ manifest, enginesRoot, cacheDir, report = () => 
       }
 
       await rm(target, { recursive: true, force: true });
-      await rename(staging, target);
+      await move(staging, target);
       await rm(archive, { force: true });
 
       report({ id: engine.id, name: engine.name, phase: 'done' });
@@ -188,4 +232,4 @@ async function installEngines({ manifest, enginesRoot, cacheDir, report = () => 
   return results;
 }
 
-module.exports = { installEngines, download, sha256, extract, stripRoot };
+module.exports = { installEngines, download, sha256, extract, stripRoot, move };
