@@ -1,17 +1,21 @@
 {
-  "note": "Engine downloads for first run. sha256 MUST be filled in from the real published artifact before any release: see desktop/engines.README.md. An entry with a null sha256 is refused by the installer.",
+  "note": "Engine downloads for first run. Every sha256 here was computed by fetching the url and hashing the bytes (tools/engine-checksums.mjs); cudnn was additionally cross-checked against the hash PyPI publishes for that file. An entry with a null sha256 is refused by the installer. Every url must be IMMUTABLE -- a \"latest\"/\"release\" url whose bytes change will break first-run install for every user the day it changes. Re-run tools/engine-checksums.mjs and re-verify before each release.",
   "engines": [
     {
       "id": "ffmpeg",
-      "name": "FFmpeg",
+      "name": "FFmpeg 8.1 (LGPL, NVDEC)",
       "reason": "Decodes the video and samples frames on the GPU.",
-      "url": "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+      "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-22-12-44/ffmpeg-n8.1.4-43-gfc652537fd-win64-lgpl-8.1.zip",
       "archive": "zip",
-      "approxBytes": 104857600,
-      "sha256": null,
+      "approxBytes": 170576696,
+      "sha256": "e4abfdfd628137c9ac3fd34b828883e781ad25483ede5aa63139de30a0d9b9a4",
       "stripRoot": true,
       "into": "ffmpeg",
-      "verify": ["bin/ffmpeg.exe", "bin/ffprobe.exe"]
+      "verify": [
+        "bin/ffmpeg.exe",
+        "bin/ffprobe.exe"
+      ],
+      "pinnedBecause": "Was https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip, a ROLLING url: its bytes change on every FFmpeg release, so a pinned checksum goes stale and first-run install then fails for everybody. Confirmed live -- that url served 8.1.1 when this machine was set up and serves 9.0.2 now, and gyan had already pruned 8.1.1, so pinning a version there either mismatches or 404s. A GitHub release asset under a dated autobuild tag is immutable and is never pruned. The LGPL build is chosen over gyan's GPLv3 \"essentials\" build so the product carries no GPLv3 exposure; it was verified to still provide the whole NVDEC path the pipeline uses: hwaccel cuda, scale_cuda, h264_cuvid and hevc_cuvid. 8.1.x matches the 8.1.1 the pipeline was developed against."
     },
     {
       "id": "colmap",
@@ -19,11 +23,13 @@
       "reason": "Finds features and solves where every frame was taken from.",
       "url": "https://github.com/colmap/colmap/releases/download/4.2.0/colmap-x64-windows-cuda.zip",
       "archive": "zip",
-      "approxBytes": 382000000,
-      "sha256": null,
+      "approxBytes": 380970811,
+      "sha256": "991e0bae403a496fcc4de0c1f1f428619bf12f8000978f77bc6799d9bfeac23e",
       "stripRoot": true,
       "into": "colmap",
-      "verify": ["bin/colmap.exe"]
+      "verify": [
+        "bin/colmap.exe"
+      ]
     },
     {
       "id": "openmvs",
@@ -35,7 +41,11 @@
       "sha256": "E1B7AE31AD078160059005B1BFED10280C14E99EE2579F5F806CCAFF05C784CA",
       "stripRoot": true,
       "into": "openmvs",
-      "verify": ["DensifyPointCloud.exe", "ReconstructMesh.exe", "TextureMesh.exe"],
+      "verify": [
+        "DensifyPointCloud.exe",
+        "ReconstructMesh.exe",
+        "TextureMesh.exe"
+      ],
       "pinnedBecause": "The official 2.4.0 CUDA build ships GPU code for RTX 40-series ONLY and dies with 'CUDA error ... named symbol not found (code 500)' on every other card (openMVS issue 1315). The development machine is a 4060, so that fault is invisible here and would break most buyers. Do not bump this without testing on a non-40-series NVIDIA GPU."
     },
     {
@@ -43,13 +53,15 @@
       "name": "cuDNN 9 runtime",
       "reason": "Lets COLMAP run its learned features on the GPU. Without it the pipeline falls back to SIFT and still works.",
       "optional": true,
-      "url": "https://files.pythonhosted.org/packages/py3/n/nvidia-cudnn-cu12/nvidia_cudnn_cu12-9.5.1.17-py3-none-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/b6/b2/3f60d15f037fa5419d9d7f788b100ef33ea913ae5315c87ca6d6fa606c35/nvidia_cudnn_cu12-9.5.1.17-py3-none-win_amd64.whl",
       "archive": "zip",
-      "approxBytes": 700000000,
-      "sha256": null,
+      "approxBytes": 565440743,
+      "sha256": "d7af0f8a4f3b4b9dbb3122f2ef553b45694ed9c384d5a75bab197b8eefb79ab8",
       "stripRoot": false,
       "into": "cudnn",
-      "verify": ["nvidia/cudnn/bin/cudnn64_9.dll"],
+      "verify": [
+        "nvidia/cudnn/bin/cudnn64_9.dll"
+      ],
       "pinnedBecause": "A Python wheel is a zip, so it is unpacked directly and the app never needs Python. npm run setup:cudnn shells out to pip, which a packaged build cannot rely on."
     }
   ]
