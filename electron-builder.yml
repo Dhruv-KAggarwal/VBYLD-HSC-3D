@@ -53,7 +53,7 @@ files:
 # machine that cannot reconstruct. Keep this small -- it is in every download.
 extraResources:
   - from: desktop/sample
-    to: app/output/latest
+    to: app.asar.unpacked/output/latest
     filter: ['**/*']
 
 win:

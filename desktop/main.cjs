@@ -28,7 +28,15 @@ const { join } = require('node:path');
 const isPackaged = app.isPackaged;
 // In a packaged build the app's own files are unpacked beside the asar so the
 // server can spawn real executables from them.
-const appRoot = isPackaged ? join(process.resourcesPath, 'app') : join(__dirname, '..');
+//
+// This is 'app.asar.unpacked', NOT 'app'. electron-builder puts asarUnpack
+// files in resources/app.asar.unpacked; resources/app only ever existed here
+// because extraResources copies the demo sample into it, which is precisely
+// why pointing at it looked plausible. With the wrong root, utilityProcess
+// forks a server.mjs that is not there, the health poll never succeeds, and
+// the packaged app hangs and then dies in an error box -- while the
+// unpackaged dev run, which takes the other branch, works perfectly.
+const appRoot = isPackaged ? join(process.resourcesPath, 'app.asar.unpacked') : join(__dirname, '..');
 
 // LocalAppData, NOT getPath('appData').
 //
