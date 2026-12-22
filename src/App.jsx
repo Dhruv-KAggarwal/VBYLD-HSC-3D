@@ -972,7 +972,7 @@ export default function App() {
         </div>
 
         {/* ------------------------------------------------- pipeline */}
-        <section className="border-t border-ink-700 bg-ink-900 grid grid-cols-[minmax(0,1fr)_380px] max-lg:grid-cols-1 min-h-0" style={{ height: '248px' }}>
+        <section className="border-t border-ink-700 bg-ink-900 grid grid-cols-[minmax(0,1fr)_380px] max-lg:grid-cols-1 min-h-0 lg:h-[248px] max-lg:max-h-[65vh] max-lg:overflow-y-auto">
           <div className="p-4 overflow-y-auto">
             <div className="flex items-baseline justify-between mb-3">
               <div>
@@ -1009,8 +1009,9 @@ export default function App() {
               {stages.map((stage) => {
                 // Already a percentage, same as job.progress.
                 const pct = Math.max(0, Math.min(100, Number(stage.progress) || 0));
-                const done = stage.status === 'complete' || pct >= 100;
-                const active = !done && (stage.status === 'active' || pct > 0);
+                const skipped = stage.status === 'skipped';
+                const done = !skipped && (stage.status === 'complete' || pct >= 100);
+                const active = !done && !skipped && (stage.status === 'active' || pct > 0);
                 return (
                   <div
                     key={stage.key}
@@ -1022,7 +1023,7 @@ export default function App() {
                       <span className="text-[11px] truncate">{stage.label}</span>
                     </div>
                     <div className="kicker mt-0.5 flex justify-between gap-2">
-                      <span>{done ? 'done' : active ? `${pct.toFixed(0)}%` : 'queued'}</span>
+                      <span>{done ? 'done' : active ? `${pct.toFixed(0)}%` : skipped ? 'skipped' : 'queued'}</span>
                       {stage.durationMs > 0 && <span className="text-mist-400">{formatDuration(stage.durationMs / 1000)}</span>}
                     </div>
                     {active && (
@@ -1047,7 +1048,7 @@ export default function App() {
           </div>
 
           {/* live log */}
-          <div className="border-l border-ink-700 flex flex-col min-h-0 max-lg:hidden">
+          <div className="border-l border-ink-700 flex flex-col min-h-0 max-lg:border-l-0 max-lg:border-t max-lg:h-64">
             <div className="px-3 py-2 border-b border-ink-700 flex items-center justify-between gap-2">
               <p className="kicker shrink-0">Engine log</p>
               <div className="flex items-center gap-1">

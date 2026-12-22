@@ -9,6 +9,7 @@ import { assessQuality, hashFile, probeMedia, safeExtension } from './lib/multiv
 import { normalizeVideoSettings, videoId, writeInputs } from './lib/multivideo/manifest.mjs';
 import { normalizeEnhance } from './lib/api.mjs';
 import { OPERATIONS, runOperation } from './lib/enhance/index.mjs';
+import { projectPath } from './lib/paths.mjs';
 
 const args = process.argv.slice(2);
 const option = (name) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -67,7 +68,11 @@ for (const input of inputs) {
 }
 
 const id = randomUUID();
-const work = resolve('runtime', id);
+// Same runtime root the server uses, so a CLI run and an API run land in the
+// same place and neither depends on the shell's working directory.
+const work = process.env.SKYFORGE_RUNTIME
+  ? join(resolve(process.env.SKYFORGE_RUNTIME), id)
+  : projectPath('runtime', id);
 await mkdir(work, { recursive: true });
 const multi = inputs.length > 1;
 const job = {

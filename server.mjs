@@ -209,6 +209,7 @@ async function listJobs() {
     let metrics = null;
     try { metrics = JSON.parse(await readFile(metaPath, 'utf8')); } catch { /* ignore */ }
     const record = await readJson(join(root, id, 'job.json'));
+    const recoveredRun = await recoverRunTiming(products, metrics);
     listed.push({
       id,
       status: 'complete',
@@ -218,9 +219,9 @@ async function listJobs() {
       stageIndex: -1,
       stageProgress: 100,
       stageDetail: null,
-      stages: queuedStages().map((stage) => ({ ...stage, status: 'complete', progress: 100 })),
-      startedAt: null,
-      elapsedMs: null,
+      stages: recoveredRun.stages,
+      startedAt: recoveredRun.startedAt,
+      elapsedMs: recoveredRun.elapsedMs,
       etaMs: 0,
       result: {
         model: glb,
@@ -245,6 +246,60 @@ async function listJobs() {
     });
   }
   return listed.sort((a, b) => String(b.metrics?.generatedAt || '').localeCompare(String(a.metrics?.generatedAt || '')));
+}
+
+/**
+ * Stage timings for a job recovered from disk.
+ *
+ * products/report.json records per-stage seconds, the run total and when it
+ * finished. Discarding all of it left the dashboard showing a 100%-complete job
+ * with a blank timing table and no date, which reads as "progress is not
+ * displaying". Jobs older than the report stage have no timings on disk; they
+ * still come back complete, just without numbers.
+ */
+async function recoverRunTiming(products, metrics) {
+  const stages = queuedStages().map((stage) => ({ ...stage, status: 'complete', progress: 100 }));
+  let report = null;
+  try { report = JSON.parse(await readFile(join(products, 'report.json'), 'utf8')); } catch { /* no report on disk */ }
+  const timings = Array.isArray(report?.timings) ? report.timings : [];
+  // Reports written before the stage key was recorded carry only a label, and
+  // that label is the run-time wording, not the plan's — so there is no honest
+  // way to attribute those seconds to a stage. Use the run total alone rather
+  // than guess, which is what marked every stage of a finished job 'skipped'.
+  const measuredBy = new Map(timings.filter((entry) => entry.key).map((entry) => [entry.key, entry]));
+  const finishedAt = report?.generatedAt || metrics?.generatedAt || null;
+  const elapsedMs = Number.isFinite(report?.processingSeconds)
+    ? Math.round(report.processingSeconds * 1000)
+    : null;
+  const finishedMs = finishedAt ? Date.parse(finishedAt) : NaN;
+  const startedMs = Number.isFinite(finishedMs) && elapsedMs !== null ? finishedMs - elapsedMs : NaN;
+
+  // Lay the measured durations end to end from the start of the run, so the
+  // stage table shows how long each stage took and the order it ran in.
+  let cursor = startedMs;
+  for (const stage of stages) {
+    const measured = measuredBy.get(stage.key);
+    if (!measured) {
+      // A stage this run never executed (DSM, splat, repair, LOD) must not
+      // claim to be complete when there is no evidence that it ran. With no
+      // report at all we cannot tell, so the old optimistic answer stands.
+      if (measuredBy.size) { stage.status = 'skipped'; stage.progress = 0; }
+      continue;
+    }
+    stage.status = measured.status || 'complete';
+    stage.durationMs = Math.round((Number(measured.seconds) || 0) * 1000);
+    if (Number.isFinite(cursor)) {
+      stage.startedAt = new Date(cursor).toISOString();
+      cursor += stage.durationMs;
+      stage.endedAt = new Date(cursor).toISOString();
+    }
+  }
+
+  return {
+    stages,
+    startedAt: Number.isFinite(startedMs) ? new Date(startedMs).toISOString() : null,
+    elapsedMs,
+  };
 }
 
 function fileFor(job, kind) {
