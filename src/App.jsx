@@ -352,7 +352,12 @@ export default function App() {
   // --- Running a job -------------------------------------------------------
   const enabledVideos = session?.videos?.filter((v) => v.settings.enabled).length || 0;
   const multi = inputMode === 'multi';
-  const canStart = multi ? enabledVideos > 0 && pendingUploads === 0 : Boolean(file);
+  const readiness = health?.readiness || null;
+  // A missing engine or GPU is not a transient error: starting the run anyway
+  // burns hours and ends in an engine crash the operator cannot read.
+  const blocked = readiness ? readiness.canReconstruct === false : false;
+  const hasInput = multi ? enabledVideos > 0 && pendingUploads === 0 : Boolean(file);
+  const canStart = hasInput && !blocked;
 
   const start = useCallback(async () => {
     if (!canStart || busy) return;
@@ -729,6 +734,38 @@ export default function App() {
 
           {/* ---- run */}
           <section className="space-y-2">
+            {blocked && (
+              <div className="panel border-amber-ui/50 bg-amber-ui/5 p-3 text-xs space-y-2">
+                <p className="kicker text-amber-ui">Cannot reconstruct on this machine</p>
+                {readiness.blockers.map((item) => (
+                  <div key={item.code}>
+                    <p className="text-mist-200">{item.requirement}</p>
+                    <p className="text-mist-400 mt-0.5">{item.detail}</p>
+                  </div>
+                ))}
+                {readiness.demoMode && (
+                  <p className="text-mist-400 border-t border-ink-700 pt-2">
+                    The sample reconstruction below still opens, so you can judge the
+                    viewer and the outputs.
+                  </p>
+                )}
+              </div>
+            )}
+            {!blocked && readiness?.warnings?.length > 0 && (
+              <details className="panel p-3 text-xs">
+                <summary className="kicker cursor-pointer select-none">
+                  {readiness.warnings.length} hardware note{readiness.warnings.length > 1 ? 's' : ''}
+                </summary>
+                <div className="mt-2 space-y-2">
+                  {readiness.warnings.map((item) => (
+                    <div key={item.code}>
+                      <p className="text-mist-200">{item.requirement}</p>
+                      <p className="text-mist-400 mt-0.5">{item.detail}</p>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
             {busy ? (
               <button className="btn btn-danger w-full" onClick={stop}>Cancel reconstruction</button>
             ) : (

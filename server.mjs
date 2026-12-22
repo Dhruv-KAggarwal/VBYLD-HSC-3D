@@ -28,6 +28,7 @@ import { createUploadStore } from './lib/uploads.mjs';
 import { createTaskManager } from './lib/tasks.mjs';
 import { jobViews } from './lib/views.mjs';
 import { readJson, writeJson } from './lib/multivideo/manifest.mjs';
+import { preflight, sampleModelExists } from './lib/preflight.mjs';
 
 const port = Number(process.env.PORT || 8787);
 
@@ -571,6 +572,23 @@ async function handle(request, response) {
     ]);
     const splat = splatSupport();
     const running = [...jobs.values()].filter((job) => job.status === 'processing');
+    const hardware = hardwareFromTelemetry(telemetry);
+    const engines = {
+      ffmpeg,
+      colmap,
+      openmvs: existsSync(commands.openmvs),
+      cudnn: cudnnAvailable(),
+    };
+    // One verdict with the specific missing requirement named, so the UI can
+    // refuse a run that cannot finish instead of starting a doomed three-hour
+    // job and failing inside COLMAP.
+    const readiness = await preflight({
+      telemetry,
+      hardware,
+      engines,
+      runtimeRoot: root,
+      sampleAvailable: sampleModelExists(join(outputLatest, 'model.glb'), join(outputLatest, 'terrain.glb')),
+    });
     return send(response, 200, {
       // Report what the GPU actually is, not whether an env var happens to be
       // unset — the old check was true on any machine with no GPU at all.
@@ -584,10 +602,11 @@ async function handle(request, response) {
       splatReason: splat.available ? null : splat.reason,
       latest: existsSync(join(outputLatest, 'model.glb')) || existsSync(join(outputLatest, 'terrain.glb')),
       ready: ffmpeg && colmap,
+      readiness,
       activeJobs: running.length,
       telemetry,
-      hardware: hardwareFromTelemetry(telemetry),
-      hardwareLabel: hardwareLabel(hardwareFromTelemetry(telemetry)),
+      hardware,
+      hardwareLabel: hardwareLabel(hardware),
       uploadLimits: uploads.limits(),
     });
   }
