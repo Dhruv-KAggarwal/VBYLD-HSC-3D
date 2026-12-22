@@ -29,7 +29,17 @@ const isPackaged = app.isPackaged;
 // server can spawn real executables from them.
 const appRoot = isPackaged ? join(process.resourcesPath, 'app') : join(__dirname, '..');
 
-const userRoot = join(app.getPath('appData'), 'Skyforge');
+// LocalAppData, NOT getPath('appData').
+//
+// Electron's 'appData' is Roaming on Windows. Putting 1.1 GB of engines and tens
+// of GB of reconstruction workspaces in a roaming profile would try to
+// synchronise all of it on a domain-joined machine, which is exactly the kind of
+// thing that gets software banned from a company laptop. This data is
+// machine-local by nature.
+const userRoot = join(
+  process.env.LOCALAPPDATA || app.getPath('userData'),
+  'Skyforge',
+);
 const enginesRoot = join(userRoot, 'engines');
 const runtimeRoot = join(userRoot, 'runtime');
 
