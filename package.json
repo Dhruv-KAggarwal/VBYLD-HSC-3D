@@ -24,9 +24,10 @@
     "desktop": "npm run build && electron .",
     "sample": "node tools/make-sample.mjs",
     "checksums": "node tools/engine-checksums.mjs",
-    "predist": "npm run build && npm run sample",
+    "predist": "node tools/make-icon.mjs && npm run build && npm run sample",
     "dist": "electron-builder --win --config electron-builder.yml",
-    "bench:keyframes": "node tools/bench-keyframes.mjs"
+    "bench:keyframes": "node tools/bench-keyframes.mjs",
+    "icon": "node tools/make-icon.mjs"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -46,5 +47,8 @@
   "description": "Drone video to a measurable, textured 3D model. Runs locally on Windows.",
   "engines": {
     "node": ">=22"
+  },
+  "author": {
+    "name": "Skyforge"
   }
 }

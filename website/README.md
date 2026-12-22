@@ -14,8 +14,13 @@ redeploy would re-upload it every time. The installer is published as a GitHub
 Release asset, and `/download/latest` in `vercel.json` redirects to it, so the
 public URL survives every version bump.
 
-Before the first release, update the `destination` in `vercel.json` to the real
-repository, and publish an asset named `Skyforge-Setup.exe`.
+`vercel.json` points at
+`github.com/Dhruv-KAggarwal/VBYLD-HSC-3D/releases/latest/download/Skyforge-Setup.exe`,
+which is this working copy's `origin`. GitHub resolves `/releases/latest/download/<name>`
+only on an exact filename, so `electron-builder.yml` deliberately builds a
+**versionless** `Skyforge-Setup.exe` -- the version lives in the release tag and in
+the EXE's own metadata. Attach that exact filename to every release or the
+download button 404s.
 
 ## Claims on this page
 

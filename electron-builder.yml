@@ -60,13 +60,21 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  artifactName: Skyforge-Setup-${version}.${ext}
+  # Deliberately versionless: website/vercel.json redirects to
+  # /releases/latest/download/Skyforge-Setup.exe, which needs a stable name.
+  artifactName: Skyforge-Setup.${ext}
+  # Drawn by tools/make-icon.mjs. Without it every shell surface -- taskbar,
+  # installer, Add/Remove Programs -- shows the generic Electron atom.
+  icon: desktop/build/icon.ico
   # Unsigned builds trip SmartScreen. Set CSC_LINK and CSC_KEY_PASSWORD in the
   # release environment once a certificate exists; never commit the cert.
   signAndEditExecutable: true
 
 nsis:
   oneClick: false
+  installerIcon: desktop/build/icon.ico
+  uninstallerIcon: desktop/build/icon.ico
+  uninstallDisplayName: Skyforge
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true

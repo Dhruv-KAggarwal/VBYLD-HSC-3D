@@ -60,3 +60,6 @@ public/decoders/
 # tools/make-sample.mjs. The media is too large for version control.
 desktop/sample/*
 !desktop/sample/README.md
+
+# Built installers. A 152 MB EXE belongs on GitHub Releases, not in git.
+release/

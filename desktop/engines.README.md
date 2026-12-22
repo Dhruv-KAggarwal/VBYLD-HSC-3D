@@ -54,7 +54,7 @@ change: these are "latest" URLs for FFmpeg, so its bytes change over time.
 
 ```bash
 npm run sample      # assemble the bundled sample from output/latest
-npm run dist        # -> release/Skyforge-Setup-<version>.exe
+npm run dist        # -> release/Skyforge-Setup.exe
 ```
 
 Per-user NSIS, no administrator rights, which is also what an MSIX wrapper for
