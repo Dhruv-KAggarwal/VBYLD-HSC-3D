@@ -187,9 +187,70 @@ function startJob(job) {
     .finally(() => saveJobRecord(job));
 }
 
+/** The id the bundled sample reconstruction is served under. */
+const SAMPLE_JOB_ID = 'sample';
+
+/**
+ * The sample reconstruction, listed as a job so nothing else needs a special
+ * case.
+ *
+ * A machine that cannot reconstruct -- no NVIDIA GPU, engines not downloaded
+ * yet -- would otherwise open to an empty console, which tells a prospective
+ * buyer nothing about the viewer or the outputs. fileFor() already falls back
+ * to output/latest for an id with no runtime directory, so listing it here is
+ * enough to make the whole existing load path work on it.
+ *
+ * It is labelled as a sample everywhere it appears: this is somebody else's
+ * flight, not a measurement of theirs.
+ */
+async function sampleJob() {
+  const model = [join(outputLatest, 'model.glb'), join(outputLatest, 'terrain.glb')].find((path) => existsSync(path));
+  if (!model) return null;
+  let metrics = null;
+  try { metrics = JSON.parse(await readFile(join(outputLatest, 'metadata.json'), 'utf8')); } catch { /* optional */ }
+  const pick = (name) => (existsSync(join(outputLatest, name)) ? join(outputLatest, name) : null);
+  return {
+    id: SAMPLE_JOB_ID,
+    sample: true,
+    status: 'complete',
+    progress: 100,
+    stage: 'Sample reconstruction',
+    stageKey: null,
+    stageIndex: -1,
+    stageProgress: 100,
+    stageDetail: 'A finished run bundled with the app, not a measurement of your own footage.',
+    stages: queuedStages().map((stage) => ({ ...stage, status: 'complete', progress: 100 })),
+    startedAt: null,
+    elapsedMs: null,
+    etaMs: 0,
+    result: {
+      model,
+      texturedModel: pick('model.glb'),
+      terrain: pick('terrain.glb'),
+      pointCloud: pick('pointcloud.ply'),
+      mesh: pick('terrain.ply'),
+      splat: pick('splat.ply'),
+      ortho: pick('orthomosaic.png'),
+      video: pick('turning.mp4'),
+      poster: pick('turning.png'),
+      metadata: pick('metadata.json'),
+      format: 'Sample · GLB textured 3D mesh + PLY cloud',
+    },
+    metrics,
+    fileName: 'Sample reconstruction',
+    mode: 'single',
+    videoCount: null,
+  };
+}
+
 async function listJobs() {
   const listed = [...jobs.values()].map(jobPayload);
-  if (!existsSync(root)) return listed;
+  const withSample = async (entries) => {
+    if (entries.some((entry) => entry.id === SAMPLE_JOB_ID)) return entries;
+    const sample = await sampleJob();
+    return sample ? [...entries, sample] : entries;
+  };
+  if (!existsSync(root)) return withSample(listed);
   const folders = await readdir(root);
   for (const id of folders) {
     if (listed.some((job) => job.id === id)) continue;
@@ -246,7 +307,9 @@ async function listJobs() {
       warning: record?.warning || undefined,
     });
   }
-  return listed.sort((a, b) => String(b.metrics?.generatedAt || '').localeCompare(String(a.metrics?.generatedAt || '')));
+  listed.sort((a, b) => String(b.metrics?.generatedAt || '').localeCompare(String(a.metrics?.generatedAt || '')));
+  // The sample goes last: a real run of the operator's own always outranks it.
+  return withSample(listed);
 }
 
 /**

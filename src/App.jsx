@@ -790,7 +790,12 @@ export default function App() {
                     onClick={() => { loadedForRef.current = entry.id; setJob(entry); loadResult(entry); }}
                     className={`panel w-full text-left px-3 py-2 hover:border-ink-600 ${job?.id === entry.id ? 'border-jet-500/60' : ''}`}
                   >
-                    <div className="text-xs truncate">{entry.fileName || entry.id}</div>
+                    <div className="text-xs truncate flex items-center gap-1.5">
+                      {/* Somebody else's flight. Never let it read as a measurement
+                          of the operator's own footage. */}
+                      {entry.sample && <span className="kicker text-amber-ui shrink-0">sample</span>}
+                      <span className="truncate">{entry.fileName || entry.id}</span>
+                    </div>
                     <div className="kicker">
                       {entry.mode === 'multi' ? `${entry.videoCount || 'multi'} videos · ` : ''}{entry.metrics?.profile || '—'} · {entry.metrics?.meshFaces
                         ? `${Number(entry.metrics.meshFaces).toLocaleString()} faces`
