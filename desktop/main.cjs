@@ -22,6 +22,7 @@ const { app, BrowserWindow, shell, ipcMain, dialog, utilityProcess } = require('
 const { createServer } = require('node:net');
 const { installEngines } = require('./installer.cjs');
 const { existsSync, mkdirSync } = require('node:fs');
+const { execFileSync } = require('node:child_process');
 const { join } = require('node:path');
 
 const isPackaged = app.isPackaged;
@@ -203,10 +204,25 @@ app.on('window-all-closed', () => app.quit());
 
 app.on('before-quit', () => {
   app.isQuittingSkyforge = true;
-  // The server owns child engine processes; killing the tree is the only thing
-  // that reliably stops COLMAP or OpenMVS on Windows.
-  if (serverProcess) {
-    try { serverProcess.kill(); } catch { /* already gone */ }
-    serverProcess = null;
+  if (!serverProcess) return;
+
+  // serverProcess.kill() stops the Node utility process and NOTHING ELSE. The
+  // engines are its grandchildren, and on Windows an orphaned COLMAP or
+  // OpenMVS keeps running with the GPU pinned and the job folder locked --
+  // with the window gone there is no longer any UI to stop it. taskkill /T is
+  // what actually walks the tree. It is spawned synchronously because once
+  // before-quit returns the process is on its way out and an async kill would
+  // not be delivered.
+  const pid = serverProcess.pid;
+  if (pid) {
+    try {
+      const taskkill = `${process.env.SystemRoot || 'C:\\Windows'}\\System32\\taskkill.exe`;
+      execFileSync(taskkill,
+        ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 10000 });
+    } catch {
+      // Already dead, or taskkill unavailable: fall through to the plain kill.
+    }
   }
+  try { serverProcess.kill(); } catch { /* already gone */ }
+  serverProcess = null;
 });
