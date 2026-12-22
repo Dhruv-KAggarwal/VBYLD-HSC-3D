@@ -42,6 +42,18 @@ branch. The FFmpeg, COLMAP and OpenMVS binaries are not in the repository; see
 
 ---
 
+## Install from the installer
+
+Most people should not build this from source. The Windows installer carries
+its own Node runtime and fetches the photogrammetry engines, checksummed, on
+first launch, so nothing below is needed:
+
+    https://github.com/Dhruv-KAggarwal/VBYLD-HSC-3D/releases/latest
+
+Building and publishing that installer is documented in [RELEASING.md](RELEASING.md).
+
+The rest of this file is the from-source path, for development.
+
 ## Install
 
 ```bash
