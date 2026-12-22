@@ -1,0 +1,75 @@
+# Packaging for the Skyforge desktop build.
+#
+# Per-user NSIS install, so no administrator rights are needed -- which is also
+# what wrapping this as MSIX for the Microsoft Store later expects.
+#
+# The ~1.1 GB of photogrammetry engines are NOT in here. They are downloaded and
+# checksummed on first run into %LOCALAPPDATA%\Skyforge\engines (see
+# desktop/installer.cjs), which keeps this installer small and makes app updates
+# small too.
+appId: dev.skyforge.app
+productName: Skyforge
+copyright: Copyright © 2026
+
+directories:
+  output: release
+  buildResources: desktop/build
+
+# The server is real Node code that spawns real executables, so it cannot live
+# inside the asar. Everything the pipeline needs is unpacked beside it.
+asar: true
+asarUnpack:
+  - server.mjs
+  - lib/**
+  - tools/**
+  - dist/**
+  - desktop/**
+
+files:
+  - server.mjs
+  - reconstruct-cli.mjs
+  - package.json
+  - lib/**
+  - tools/**
+  - dist/**
+  - desktop/**
+  # Dev-only and enormous: never ship these.
+  - '!runtime/**'
+  - '!output/**'
+  - '!videos/**'
+  - '!logs/**'
+  - '!tmp/**'
+  - '!engines/**'
+  - '!.venv-splat/**'
+  - '!.attic/**'
+  - '!website/**'
+  - '!src/**'
+  - '!**/*.log'
+  - '!**/*.exp'
+  - '!**/*.lib'
+  - '!**/__pycache__/**'
+
+# The bundled sample reconstruction, so the app opens on something even on a
+# machine that cannot reconstruct. Keep this small -- it is in every download.
+extraResources:
+  - from: desktop/sample
+    to: app/output/latest
+    filter: ['**/*']
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: Skyforge-Setup-${version}.${ext}
+  # Unsigned builds trip SmartScreen. Set CSC_LINK and CSC_KEY_PASSWORD in the
+  # release environment once a certificate exists; never commit the cert.
+  signAndEditExecutable: true
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  # Someone's reconstructions are their data, not ours to delete.
+  deleteAppDataOnUninstall: false

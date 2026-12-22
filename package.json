@@ -20,18 +20,31 @@
     "turntable": "node --max-old-space-size=4096 tools/turntable.mjs",
     "reconstruct": "node reconstruct-cli.mjs",
     "export-existing": "node reconstruct-cli.mjs",
-    "export-full": "node --max-old-space-size=4096 reconstruct-cli.mjs --full"
+    "export-full": "node --max-old-space-size=4096 reconstruct-cli.mjs --full",
+    "desktop": "npm run build && electron .",
+    "sample": "node tools/make-sample.mjs",
+    "checksums": "node tools/engine-checksums.mjs",
+    "predist": "npm run build && npm run sample",
+    "dist": "electron-builder --win --config electron-builder.yml",
+    "bench:keyframes": "node tools/bench-keyframes.mjs"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^5.2.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^7.1.5"
+    "vite": "^7.1.5",
+    "electron": "^39.3.0",
+    "electron-builder": "^26.0.21"
   },
   "dependencies": {
     "jpeg-js": "^0.4.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.186.0"
+  },
+  "main": "desktop/main.cjs",
+  "description": "Drone video to a measurable, textured 3D model. Runs locally on Windows.",
+  "engines": {
+    "node": ">=22"
   }
 }

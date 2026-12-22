@@ -55,3 +55,8 @@ __pycache__/
 
 # Decoders copied from three.js by tools/copy-decoders.mjs
 public/decoders/
+
+# Bundled sample reconstruction, assembled at release time by
+# tools/make-sample.mjs. The media is too large for version control.
+desktop/sample/*
+!desktop/sample/README.md

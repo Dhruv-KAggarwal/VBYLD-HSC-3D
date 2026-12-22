@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
+<title>Skyforge setup</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    background: #080b10; color: #d8e3ed;
+    font-family: ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased; user-select: none;
+  }
+  .wrap { width: min(620px, 92vw); padding: 2rem 0; }
+  .kicker { font-family: ui-monospace, 'Cascadia Code', Menlo, monospace; font-size: .625rem; letter-spacing: .14em; text-transform: uppercase; color: #8ea3b8; }
+  h1 { font-size: 1.5rem; margin: .5rem 0 .75rem; letter-spacing: -.01em; }
+  p { color: #b6c6d6; line-height: 1.6; margin: 0 0 1rem; }
+  .panel { background: #0f151d; border: 1px solid #1d2836; border-radius: .75rem; padding: 1rem 1.25rem; }
+  .row { display: flex; align-items: center; gap: .75rem; padding: .6rem 0; border-bottom: 1px solid #1d2836; }
+  .row:last-child { border-bottom: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 999px; background: #2a3747; flex: none; }
+  .dot.active { background: #f5b445; }
+  .dot.done { background: #2fd39a; }
+  .dot.failed { background: #e5484d; }
+  .name { flex: 1; font-size: .875rem; }
+  .state { font-family: ui-monospace, Menlo, monospace; font-size: .6875rem; color: #8ea3b8; }
+  .bar { height: 3px; background: #141c26; border-radius: 999px; overflow: hidden; margin-top: .5rem; }
+  .bar > i { display: block; height: 100%; background: #2fd39a; width: 0; transition: width .2s; }
+  button {
+    font: inherit; font-weight: 500; cursor: pointer; margin-top: 1.25rem;
+    background: #2fd39a; color: #06231a; border: 0; border-radius: .5rem; padding: .7rem 1.4rem;
+  }
+  button:hover:not(:disabled) { background: #5ef2b0; }
+  button:disabled { opacity: .45; cursor: default; }
+  .muted { font-size: .8125rem; color: #8ea3b8; }
+  .error { border-color: rgba(229,72,77,.4); background: rgba(229,72,77,.06); margin-top: 1rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="kicker">◈ Skyforge · first run</p>
+  <h1>One-time setup</h1>
+  <p>
+    Skyforge reconstructs on your own machine, using three photogrammetry engines that
+    are too large to ship inside the installer. It will download them once, check each
+    against a published checksum, and keep them outside the app so future updates stay
+    small.
+  </p>
+
+  <div class="panel" id="list"></div>
+  <div class="bar"><i id="bar"></i></div>
+  <p class="muted" id="status" style="margin-top:.6rem">Ready to download.</p>
+
+  <button id="go">Download and install</button>
+  <button id="skip" style="background:transparent;color:#b6c6d6;border:1px solid #2a3747">Skip for now</button>
+
+  <div class="panel error" id="error" hidden></div>
+
+  <p class="muted" id="where" style="margin-top:1.5rem"></p>
+</div>
+
+<script>
+  const list = document.getElementById('list');
+  const bar = document.getElementById('bar');
+  const status = document.getElementById('status');
+  const go = document.getElementById('go');
+  const skip = document.getElementById('skip');
+  const errorBox = document.getElementById('error');
+  const where = document.getElementById('where');
+
+  const ENGINES = [
+    { id: 'ffmpeg',  name: 'FFmpeg',            note: 'reads the video' },
+    { id: 'colmap',  name: 'COLMAP 4.2 (CUDA)', note: 'solves the flight' },
+    { id: 'openmvs', name: 'OpenMVS 2.3.0',     note: 'builds the surface' },
+    { id: 'cudnn',   name: 'cuDNN 9 runtime',   note: 'optional — better features' },
+  ];
+
+  const rows = new Map();
+  for (const engine of ENGINES) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = '<span class="dot"></span>'
+      + '<span class="name"></span>'
+      + '<span class="state">waiting</span>';
+    row.querySelector('.name').textContent = engine.name + ' — ' + engine.note;
+    list.appendChild(row);
+    rows.set(engine.id, row);
+  }
+
+  const bytes = (n) => (n >= 1048576 ? (n / 1048576).toFixed(0) + ' MB' : Math.round(n / 1024) + ' KB');
+
+  function paint(update) {
+    const row = rows.get(update.id);
+    if (!row) return;
+    const dot = row.querySelector('.dot');
+    const state = row.querySelector('.state');
+    dot.className = 'dot';
+    if (update.phase === 'download') {
+      dot.classList.add('active');
+      state.textContent = update.total
+        ? bytes(update.received) + ' / ' + bytes(update.total)
+        : bytes(update.received);
+      if (update.total) bar.style.width = (update.received / update.total * 100) + '%';
+      status.textContent = 'Downloading ' + update.name + '…';
+    } else if (update.phase === 'verify') {
+      dot.classList.add('active');
+      state.textContent = 'checking';
+      status.textContent = 'Verifying ' + update.name + '…';
+    } else if (update.phase === 'extract') {
+      dot.classList.add('active');
+      state.textContent = 'unpacking';
+      status.textContent = 'Unpacking ' + update.name + '…';
+    } else if (update.phase === 'done' || update.phase === 'present') {
+      dot.classList.add('done');
+      state.textContent = update.phase === 'present' ? 'already here' : 'installed';
+      bar.style.width = '0';
+    } else if (update.phase === 'failed' || update.phase === 'blocked') {
+      dot.classList.add('failed');
+      state.textContent = update.phase;
+      showError(update.name + ': ' + (update.message || 'failed'));
+    }
+  }
+
+  function showError(message) {
+    errorBox.hidden = false;
+    errorBox.textContent = message;
+  }
+
+  (async () => {
+    const info = await window.skyforge.paths();
+    where.textContent = 'Engines install to ' + info.enginesRoot
+      + ' · reconstructions are written to ' + info.runtimeRoot;
+  })();
+
+  go.addEventListener('click', async () => {
+    go.disabled = true;
+    skip.disabled = true;
+    errorBox.hidden = true;
+    status.textContent = 'Starting…';
+    try {
+      const results = await window.skyforge.install(paint);
+      const failed = results.filter((r) => r.status === 'failed' || r.status === 'blocked');
+      const required = failed.filter((r) => r.id !== 'cudnn');
+      if (required.length) {
+        status.textContent = 'Setup could not finish.';
+        go.disabled = false;
+        go.textContent = 'Try again';
+        skip.disabled = false;
+        return;
+      }
+      status.textContent = failed.length
+        ? 'Installed. The optional engine was skipped; Skyforge will use SIFT features.'
+        : 'Everything installed.';
+      go.textContent = 'Open Skyforge';
+      go.disabled = false;
+      go.onclick = () => window.skyforge.openConsole();
+    } catch (error) {
+      showError(String(error && error.message ? error.message : error));
+      status.textContent = 'Setup could not finish.';
+      go.disabled = false;
+      go.textContent = 'Try again';
+      skip.disabled = false;
+    }
+  });
+
+  skip.addEventListener('click', () => window.skyforge.openConsole());
+</script>
+</body>
+</html>

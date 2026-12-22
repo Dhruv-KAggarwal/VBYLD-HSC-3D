@@ -1,0 +1,56 @@
+{
+  "note": "Engine downloads for first run. sha256 MUST be filled in from the real published artifact before any release: see desktop/engines.README.md. An entry with a null sha256 is refused by the installer.",
+  "engines": [
+    {
+      "id": "ffmpeg",
+      "name": "FFmpeg",
+      "reason": "Decodes the video and samples frames on the GPU.",
+      "url": "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+      "archive": "zip",
+      "approxBytes": 104857600,
+      "sha256": null,
+      "stripRoot": true,
+      "into": "ffmpeg",
+      "verify": ["bin/ffmpeg.exe", "bin/ffprobe.exe"]
+    },
+    {
+      "id": "colmap",
+      "name": "COLMAP 4.2 (CUDA)",
+      "reason": "Finds features and solves where every frame was taken from.",
+      "url": "https://github.com/colmap/colmap/releases/download/4.2.0/colmap-x64-windows-cuda.zip",
+      "archive": "zip",
+      "approxBytes": 382000000,
+      "sha256": null,
+      "stripRoot": true,
+      "into": "colmap",
+      "verify": ["bin/colmap.exe"]
+    },
+    {
+      "id": "openmvs",
+      "name": "OpenMVS 2.3.0",
+      "reason": "Builds the dense surface and bakes the texture atlas.",
+      "url": "https://github.com/cdcseacave/openMVS/releases/download/v2.3.0/OpenMVS_Windows_x64.7z",
+      "archive": "7z",
+      "approxBytes": 11534336,
+      "sha256": "E1B7AE31AD078160059005B1BFED10280C14E99EE2579F5F806CCAFF05C784CA",
+      "stripRoot": true,
+      "into": "openmvs",
+      "verify": ["DensifyPointCloud.exe", "ReconstructMesh.exe", "TextureMesh.exe"],
+      "pinnedBecause": "The official 2.4.0 CUDA build ships GPU code for RTX 40-series ONLY and dies with 'CUDA error ... named symbol not found (code 500)' on every other card (openMVS issue 1315). The development machine is a 4060, so that fault is invisible here and would break most buyers. Do not bump this without testing on a non-40-series NVIDIA GPU."
+    },
+    {
+      "id": "cudnn",
+      "name": "cuDNN 9 runtime",
+      "reason": "Lets COLMAP run its learned features on the GPU. Without it the pipeline falls back to SIFT and still works.",
+      "optional": true,
+      "url": "https://files.pythonhosted.org/packages/py3/n/nvidia-cudnn-cu12/nvidia_cudnn_cu12-9.5.1.17-py3-none-win_amd64.whl",
+      "archive": "zip",
+      "approxBytes": 700000000,
+      "sha256": null,
+      "stripRoot": false,
+      "into": "cudnn",
+      "verify": ["nvidia/cudnn/bin/cudnn64_9.dll"],
+      "pinnedBecause": "A Python wheel is a zip, so it is unpacked directly and the app never needs Python. npm run setup:cudnn shells out to pip, which a packaged build cannot rely on."
+    }
+  ]
+}
