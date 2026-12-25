@@ -67,7 +67,7 @@ async function download(url, destination, onProgress) {
 }
 
 /**
- * Windows' own bsdtar, by absolute path.
+ * The system's own bsdtar, by absolute path; a Mac has one too.
  *
  * NOT a bare "tar.exe": anything else on PATH wins, and GNU tar -- which Git
  * for Windows installs -- reads "C:\\..." as host:path and fails with
@@ -75,7 +75,7 @@ async function download(url, destination, onProgress) {
  * Git's GNU tar and could not unpack a single archive; the absolute System32
  * path worked first time.
  */
-const SYSTEM_TAR = `${process.env.SystemRoot || 'C:\\Windows'}\\System32\\tar.exe`;
+const SYSTEM_TAR = process.platform === 'win32' ? `${process.env.SystemRoot || 'C:\\Windows'}\\System32\\tar.exe` : '/usr/bin/tar';
 
 /**
  * Unpack an archive using Windows' own tools.

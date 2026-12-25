@@ -28,6 +28,7 @@ const { homedir } = require('node:os');
 const { dirname, join } = require('node:path');
 
 const isPackaged = app.isPackaged;
+const isMac = process.platform === 'darwin';
 // In a packaged build the app's own files are unpacked beside the asar so the
 // server can spawn real executables from them.
 //
@@ -47,8 +48,9 @@ const appRoot = isPackaged ? join(process.resourcesPath, 'app.asar.unpacked') : 
 // synchronise all of it on a domain-joined machine, which is exactly the kind of
 // thing that gets software banned from a company laptop. This data is
 // machine-local by nature.
+// On a Mac it is ~/Library/Application Support/Skyforge.
 const userRoot = join(
-  process.env.LOCALAPPDATA || app.getPath('userData'),
+  isMac ? app.getPath('appData') : process.env.LOCALAPPDATA || app.getPath('userData'),
   'Skyforge',
 );
 
@@ -57,11 +59,22 @@ const userRoot = join(
 // stay in that same folder. The NSIS install never has one and keeps using
 // LocalAppData, which survives updates and reinstalls -- so the first-run
 // download happens once per machine, not once per version.
-const portableRoot = isPackaged && existsSync(join(dirname(process.execPath), 'engines'))
+const portableRoot = isPackaged && !isMac && existsSync(join(dirname(process.execPath), 'engines'))
   ? dirname(process.execPath)
   : null;
 const enginesRoot = join(portableRoot || userRoot, 'engines');
 const runtimeRoot = portableRoot ? join(portableRoot, 'projects') : join(userRoot, 'runtime');
+
+// Nobody publishes FFmpeg or COLMAP programs for Macs that stand on their own, so
+// the Mac app carries both (tools/mac/build-engines.sh). OpenMVS is downloaded
+// from its publisher on first start, as on Windows.
+const macEngines = join(process.resourcesPath, 'engines');
+const bundledEngines = isMac && isPackaged ? {
+  FFMPEG_PATH: join(macEngines, 'ffmpeg', 'bin', 'ffmpeg'),
+  FFPROBE_PATH: join(macEngines, 'ffmpeg', 'bin', 'ffprobe'),
+  COLMAP_PATH: join(macEngines, 'colmap', 'bin', 'colmap'),
+} : {};
+const engineManifest = () => (isMac ? require('./engines.manifest.mac.json') : require('./engines.manifest.json'));
 
 let serverProcess = null;
 let window = null;
@@ -82,6 +95,7 @@ function freePort() {
 
 /** True once the engine tree holds the binaries the pipeline needs. */
 function enginesInstalled() {
+  if (isMac) return existsSync(join(enginesRoot, 'openmvs', 'DensifyPointCloud'));
   return ['ffmpeg/bin/ffmpeg.exe', 'colmap/bin/colmap.exe', 'openmvs/DensifyPointCloud.exe']
     .every((relative) => existsSync(join(enginesRoot, ...relative.split('/'))));
 }
@@ -134,6 +148,7 @@ async function startServer() {
       // see lib/paths.mjs.
       SKYFORGE_ENGINES: enginesRoot,
       SKYFORGE_RUNTIME: runtimeRoot,
+      ...bundledEngines,
     },
   });
 
@@ -231,7 +246,10 @@ app.on('second-instance', () => {
 
 app.whenReady().then(async () => {
   // The default menu carries reload and developer-tool shortcuts.
-  if (isPackaged) Menu.setApplicationMenu(null);
+  // A Mac has its menu at the top of the screen, and without it neither Cmd+C
+  // nor Cmd+Q works.
+  if (isMac) Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]));
+  else if (isPackaged) Menu.setApplicationMenu(null);
   // No camera, microphone, location or notifications: nothing here uses them.
   session.defaultSession.setPermissionRequestHandler((_contents, permission, decide) => decide(permission === 'fullscreen' || permission === 'pointerLock'));
   try {
@@ -257,6 +275,7 @@ handle('skyforge:paths', () => ({
   port: serverPort,
   installed: enginesInstalled(),
   version: app.getVersion(),
+  engines: engineManifest().engines.map(({ id, name, note }) => ({ id, name, note })),
 }));
 
 handle('skyforge:open-console', () => {
@@ -273,7 +292,7 @@ handle('skyforge:open-console', () => {
 let installing = null;
 handle('skyforge:install', async (event) => {
   if (installing) return installing;
-  const manifest = require('./engines.manifest.json');
+  const manifest = engineManifest();
   installing = installEngines({
     manifest,
     enginesRoot,
@@ -290,6 +309,17 @@ handle('skyforge:reveal', (_event, target) => {
   shell.openPath(folder);
 });
 
+/** Every program below `pid`. A Mac, too, leaves them running when their parent goes. */
+function killChildren(pid) {
+  try {
+    const pairs = execFileSync('/bin/ps', ['-axo', 'pid=,ppid='], { encoding: 'utf8', timeout: 10000 })
+      .trim().split('\n').map((line) => line.trim().split(/\s+/).map(Number));
+    const doomed = [pid];
+    for (let i = 0; i < doomed.length; i += 1) doomed.push(...pairs.filter(([, parent]) => parent === doomed[i]).map(([child]) => child));
+    for (const child of doomed.slice(1)) { try { process.kill(child, 'SIGKILL'); } catch { /* already gone */ } }
+  } catch { /* the plain kill below still runs */ }
+}
+
 app.on('window-all-closed', () => app.quit());
 
 app.on('before-quit', () => {
@@ -304,7 +334,8 @@ app.on('before-quit', () => {
   // before-quit returns the process is on its way out and an async kill would
   // not be delivered.
   const pid = serverProcess.pid;
-  if (pid) {
+  if (pid && isMac) killChildren(pid);
+  else if (pid) {
     try {
       const taskkill = `${process.env.SystemRoot || 'C:\\Windows'}\\System32\\taskkill.exe`;
       execFileSync(taskkill,

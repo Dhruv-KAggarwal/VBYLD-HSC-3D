@@ -53,6 +53,19 @@ nothing is downloaded. It is for testing on your own machines. Do not hand it to
 customers as it is: unlike the installer it redistributes the engines, and
 OpenMVS is AGPL-3.0.
 
+### The Mac app
+
+It can only be built on a Mac, so GitHub does it: push to the `mac` branch, or run
+"Mac app" from the Actions tab once the workflow is on `main`. The run builds
+FFmpeg and COLMAP (`tools/mac/build-engines.sh`), packages the app, opens it, and
+builds a model from a short clip. `Skyforge-Mac.dmg` is attached to the run. Attach it to the
+same release as the EXE, under exactly that name.
+
+It needs an Apple chip and macOS 15. Without an Apple Developer certificate, macOS
+blocks the first start until the person allows it in System Settings, Privacy &
+Security. To sign it, add the secrets `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`,
+`APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` to the repository.
+
 ## 3. Publish the release
 
 ```

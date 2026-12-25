@@ -26,6 +26,8 @@
     "checksums": "node tools/engine-checksums.mjs",
     "predist": "node tools/make-icon.mjs && npm run build && npm run sample && node tools/make-integrity.mjs",
     "dist": "electron-builder --win --config electron-builder.yml && node tools/check-package.mjs",
+    "predist:mac": "node tools/make-icon.mjs && npm run build && node tools/make-integrity.mjs",
+    "dist:mac": "electron-builder --mac --config electron-builder.mac.cjs && node tools/check-package.mjs",
     "portable": "node tools/make-portable.mjs",
     "bench:keyframes": "node tools/bench-keyframes.mjs",
     "icon": "node tools/make-icon.mjs",
@@ -50,7 +52,7 @@
     "three": "^0.186.0"
   },
   "main": "desktop/main.cjs",
-  "description": "Drone video to a measurable, textured 3D model. Runs locally on Windows.",
+  "description": "Drone video to a measurable, textured 3D model. Runs locally on Windows and Mac.",
   "engines": {
     "node": ">=22"
   },

@@ -23,7 +23,8 @@ export function OneSide({ value, onChange, subject, remote, disabled }) {
         note={`The AI estimates the rest of the ${subject} from the picture you clicked in. Good for looking at, not for measuring.`}
       />
       {value && remote && <p className="kicker">The AI add-on must be installed on the rented PC. Switch this on there once to install it.</p>}
-      {value && !remote && ai && !ai.installed && (
+      {value && !remote && ai?.supported === false && <Notice kind="warn">This needs an NVIDIA card, so it does not work on a Mac. You can connect a PC that has one under Rented GPU.</Notice>}
+      {value && !remote && ai && ai.supported !== false && !ai.installed && (
         <div className="panel p-3.5 space-y-2.5">
           {installing ? (
             <>

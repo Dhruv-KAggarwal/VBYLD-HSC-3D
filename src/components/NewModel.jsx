@@ -4,7 +4,7 @@ import { useState } from 'react';
 import {
   Box, Building2, ChevronDown, Film, Plane, Plus, Sofa, Upload, UserRound, X,
 } from 'lucide-react';
-import { CAPTURES, QUALITY } from '../options.js';
+import { CAPTURES, COMPUTER, QUALITY } from '../options.js';
 import { MultiVideoUpload } from './MultiVideoUpload.jsx';
 import { RepairSettings } from './MeshRepairPanel.jsx';
 import { SubjectPicker } from './SubjectPicker.jsx';
@@ -73,7 +73,7 @@ export function NewModel({
             <p className="text-ink-soft mt-3">{capture.tip}</p>
           </Step>
 
-          <Step title="Add the video" note={multi ? null : `One clip, or several of the same place or thing. ${remote ? 'It will be sent to the PC you connected.' : 'Nothing leaves this PC.'}`}>
+          <Step title="Add the video" note={multi ? null : `One clip, or several of the same place or thing. ${remote ? 'It will be sent to the PC you connected.' : `Nothing leaves this ${COMPUTER}.`}`}>
             {multi ? (
               <MultiVideoUpload
                 session={session} onSession={onSession} onPending={onPending} disabled={busy}
@@ -157,7 +157,7 @@ export function NewModel({
           <Step title="Where should it be built?">
             <div className="grid grid-cols-2 gap-2.5 max-md:grid-cols-1" role="radiogroup" aria-label="Where to build">
               {[
-                ['here', 'This PC', health?.gpuName || 'No NVIDIA card found'],
+                ['here', `This ${COMPUTER}`, health?.gpuName || (health?.mac ? `${health.hardware?.cpuModel || 'Processor'}, slower than an NVIDIA card` : 'No NVIDIA card found')],
                 ['remote', 'A rented GPU', gpu?.use ? `${gpu.use.name}, ${gpu.use.address}` : 'Connect one from any company'],
               ].map(([id, title, note]) => {
                 const on = remote ? id === 'remote' : id === 'here';
@@ -226,7 +226,7 @@ export function NewModel({
                 ['Making', capture.title],
                 ['From', multi ? `${session?.videos?.length || 0} videos` : file ? '1 video' : 'No video yet'],
                 wantsPick && canPick && ['Selected', options.pick ? 'Yes' : hasVideo ? 'Not yet' : 'After adding a video'],
-                ['Built on', remote ? gpu.use.name : 'This PC'],
+                ['Built on', remote ? gpu.use.name : `This ${COMPUTER}`],
                 ['Detail', QUALITY.find((q) => q.id === options.quality).title],
               ].filter(Boolean).map(([label, text]) => (
                 <div key={label} className="flex justify-between gap-3"><dt className="text-muted">{label}</dt><dd className="text-right">{text}</dd></div>
@@ -243,14 +243,14 @@ export function NewModel({
           {error && <Notice kind="error">{error}</Notice>}
           {blocked && (
             <Notice kind="warn">
-              <p className="font-semibold mb-1">This PC cannot build models</p>
+              <p className="font-semibold mb-1">This {COMPUTER} cannot build models</p>
               {readiness.blockers.map((item) => <p key={item.code} className="mt-1.5">{item.requirement}. {item.detail}</p>)}
               {readiness.demoMode && <p className="mt-2">You can still open the sample model.</p>}
             </Notice>
           )}
           {!blocked && readiness?.warnings?.length > 0 && (
             <details className="panel px-3.5 py-2.5 text-[13px]">
-              <summary className="cursor-pointer">{readiness.warnings.length} note{readiness.warnings.length > 1 ? 's' : ''} about this PC</summary>
+              <summary className="cursor-pointer">{readiness.warnings.length} note{readiness.warnings.length > 1 ? 's' : ''} about this {COMPUTER}</summary>
               {readiness.warnings.map((item) => <p key={item.code} className="mt-2 text-muted"><span className="text-ink">{item.requirement}.</span> {item.detail}</p>)}
             </details>
           )}

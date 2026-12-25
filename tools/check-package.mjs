@@ -1,5 +1,5 @@
 /**
- * Checks release/win-unpacked before anyone downloads it: every module the
+ * Checks the unpacked app in release/ before anyone downloads it: every module the
  * server imports must be inside, and the packaged server must start and answer.
  * Runs after `npm run dist`, because a file left out by electron-builder.yml
  * shows only in the packaged app, as a window that never opens.
@@ -13,7 +13,9 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fingerprint } from '../lib/integrity.mjs';
 import { projectPath } from '../lib/paths.mjs';
 
-const app = projectPath('release', 'win-unpacked', 'resources', 'app.asar.unpacked');
+const app = process.platform === 'darwin'
+  ? projectPath('release', 'mac-arm64', 'Skyforge.app', 'Contents', 'Resources', 'app.asar.unpacked')
+  : projectPath('release', 'win-unpacked', 'resources', 'app.asar.unpacked');
 const missing = [];
 const sources = [join(app, 'server.mjs'), ...(await readdir(join(app, 'lib'), { recursive: true })).filter((f) => f.endsWith('.mjs')).map((f) => join(app, 'lib', f))];
 for (const file of sources) {

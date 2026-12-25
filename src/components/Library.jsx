@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Box, Plus, Search } from 'lucide-react';
 import { fileUrl } from '../api.js';
+import { COMPUTER } from '../options.js';
 
 const when = (job) => {
   const at = Date.parse(job.metrics?.generatedAt || job.startedAt || '');
@@ -52,7 +53,7 @@ export function Library({ jobs, ready, onOpen, onNew }) {
         <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
           <div>
             <h1 className="text-[1.75rem] font-semibold leading-tight">{own ? 'My models' : 'Turn a video into a 3D model'}</h1>
-            <p className="text-muted mt-1">{own ? 'Stored on this PC. Open one to look around, measure or export.' : 'Add a video to begin, or open the sample to try the viewer and measuring tools.'}</p>
+            <p className="text-muted mt-1">{own ? `Stored on this ${COMPUTER}. Open one to look around, measure or export.` : 'Add a video to begin, or open the sample to try the viewer and measuring tools.'}</p>
           </div>
           {jobs.length > 6 && (
             <label className="relative w-64">

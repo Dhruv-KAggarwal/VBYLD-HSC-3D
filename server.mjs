@@ -248,6 +248,7 @@ async function cannotBuild({ link, shared, oneSide }) {
   const refused = shared ? null : await account.refusal();
   if (refused) return [402, refused];
   if (link) return null;
+  if (oneSide && process.platform === 'darwin') return [409, 'Estimating the unseen side needs an NVIDIA card, so it does not work on a Mac.'];
   if (oneSide && !aiInstalled()) return [409, 'The AI add-on is not installed on the PC that builds the model. Install it there first.'];
   for (const [name, binary] of [['FFmpeg', commands.ffmpeg], ['COLMAP', commands.colmap]]) {
     if (!existsSync(binary)) return [503, `${name} is not installed at ${binary}.`];
@@ -809,6 +810,7 @@ async function dispatch(request, response, lent = null) {
       // unset — the old check was true on any machine with no GPU at all.
       gpu: Boolean(telemetry?.gpu?.available),
       gpuName: telemetry?.gpu?.name || null,
+      mac: process.platform === 'darwin',
       ffmpeg,
       colmap,
       openmvs: existsSync(commands.openmvs),

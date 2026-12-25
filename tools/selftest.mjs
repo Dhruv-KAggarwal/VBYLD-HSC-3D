@@ -114,6 +114,16 @@ check('tracker finish is 100%', job.progress === 100 && job.stage === 'Complete'
 
 resetTelemetry();
 const parsedGpu = parseNvidiaSmi('12, 1024, 8192, 61');
+{
+  // A Mac has no NVIDIA card and never will: it may build, slowly, and must not be handed CUDA options.
+  const { preflight } = await import('../lib/preflight.mjs');
+  const { onDevice } = await import('../lib/openmvs.mjs');
+  const judge = (platform) => preflight({ platform, telemetry: { gpu: { available: false } }, hardware: { ramGb: 32 }, engines: { ffmpeg: true, colmap: true, openmvs: true } });
+  const [mac, pc] = [await judge('darwin'), await judge('win32')];
+  check('a Mac may build without an NVIDIA card', mac.canReconstruct && mac.warnings.some((w) => w.code === 'mac-cpu') && !mac.warnings.some((w) => w.code === 'cudnn'));
+  check('a PC without an NVIDIA card may not', !pc.canReconstruct && pc.blockers[0].code === 'gpu-missing');
+  check('CUDA options stay off a Mac', onDevice(-2, 'darwin').length === 0 && onDevice(-1, 'win32').join(' ') === '--cuda-device -1');
+}
 check('nvidia-smi parser', parsedGpu?.utilisationPercent === 12 && parsedGpu.memoryTotalMb === 8192);
 check('nvidia-smi parser rejects junk', parseNvidiaSmi('nope') === null);
 const namedGpu = parseNvidiaSmi('NVIDIA GeForce RTX 4060 Laptop GPU, 12, 1024, 8188, 61');

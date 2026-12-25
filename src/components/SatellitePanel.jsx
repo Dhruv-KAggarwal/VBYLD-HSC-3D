@@ -7,6 +7,7 @@ import { SENTINEL, customSource, distinctDates, findDates, loadMosaic } from '..
 import { IDENTITY, parseLocation } from '../../lib/satellite.mjs';
 import { AlignDialog } from './AlignDialog.jsx';
 import { Collapsible, Field, Notice, Segmented, Toggle } from './ui.jsx';
+import { COMPUTER } from '../options.js';
 
 const CUSTOM_KEY = 'skyforge.imageryUrl';
 const MODEL = 'model';
@@ -183,7 +184,7 @@ export function SatellitePanel({ job, viewer, busy, task, onRun }) {
     <div className="space-y-3">
       <Notice>
         See the place years before your flight. Looking up pictures contacts Esri or EOX over the internet and sends
-        them only the map area. Your video and model stay on this PC.
+        them only the map area. Your video and model stay on this {COMPUTER}.
       </Notice>
       <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); find(); }}>
         <Field label="Where was this filmed?" note="Coordinates, or the address of the place on Google Maps">
@@ -284,7 +285,7 @@ export function SatellitePanel({ job, viewer, busy, task, onRun }) {
       )}
 
       <Collapsible title="Use your own imagery service">
-        <Field label="Tile address" note="For imagery you have licensed. Kept on this PC, never saved into the project.">
+        <Field label="Tile address" note={`For imagery you have licensed. Kept on this ${COMPUTER}, never saved into the project.`}>
           <input
             className="field" value={custom} placeholder="https://…/{z}/{x}/{y}.jpg"
             onChange={(e) => { setCustom(e.target.value); localStorage.setItem(CUSTOM_KEY, e.target.value); }}

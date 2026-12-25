@@ -1,0 +1,91 @@
+# Builds and tests the Mac app, since that needs a Mac. Runs on a push to the
+# `mac` branch, or by hand from the Actions tab. The result is a file attached to
+# the run; nothing is published from here.
+name: Mac app
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac]
+permissions:
+  contents: read
+concurrency:
+  group: mac
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 180
+    env:
+      SAMPLE_FROM: https://github.com/Dhruv-KAggarwal/VBYLD-HSC-3D/releases/download/v1.0.0/Skyforge-Setup.exe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+
+      - name: Keep built engines between runs
+        id: engines
+        uses: actions/cache@v4
+        with:
+          path: |
+            engines/ffmpeg
+            engines/colmap
+          key: mac-engines-${{ hashFiles('tools/mac/*') }}
+      - name: Build FFmpeg and COLMAP
+        if: steps.engines.outputs.cache-hit != 'true'
+        run: bash tools/mac/build-engines.sh
+
+      - run: npm ci
+      - run: npm run setup:models
+      - name: Take the sample model out of the Windows installer
+        run: |
+          brew install sevenzip
+          curl -fsSL -o tmp-setup.exe "$SAMPLE_FROM"
+          7zz x -y -otmp-sample tmp-setup.exe > /dev/null
+          7zz x -y -otmp-sample "tmp-sample/\$PLUGINSDIR/app-64.7z" 'resources/app.asar.unpacked/output/latest/*' > /dev/null
+          cp tmp-sample/resources/app.asar.unpacked/output/latest/* desktop/sample/
+          rm -rf tmp-setup.exe tmp-sample
+          test -s desktop/sample/model.glb
+      - run: npm run build
+      - run: npm test
+
+      - name: Build the app
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # An empty secret is not the same as none.
+          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do [ -n "${!name}" ] || unset "$name"; done
+          npm run dist:mac
+      - uses: actions/upload-artifact@v4
+        with: { name: Skyforge-Mac, path: release/Skyforge-Mac.dmg, if-no-files-found: error }
+
+      - name: Install from the disk image, without Homebrew's libraries, and open it
+        run: node tools/mac/try-app.mjs release/Skyforge-Mac.dmg tmp/try
+      - name: Build a model from a video with the installed app's engines
+        timeout-minutes: 90
+        run: |
+          app=tmp/try/Skyforge.app/Contents/Resources
+          export FFMPEG_PATH="$PWD/$app/engines/ffmpeg/bin/ffmpeg" FFPROBE_PATH="$PWD/$app/engines/ffmpeg/bin/ffprobe"
+          export COLMAP_PATH="$PWD/$app/engines/colmap/bin/colmap" SKYFORGE_ENGINES="$HOME/Library/Application Support/Skyforge/engines"
+          export SKYFORGE_RUNTIME="$PWD/tmp/runtime"
+          time node reconstruct-cli.mjs website/static/media/campus.mp4 --fast --frames=48
+          model=$(find tmp/runtime output -name model.glb -size +100k | head -1)
+          test -n "$model"
+          cp "$model" tmp/try/model.glb
+          node tools/render-glb.mjs "$model" --out=tmp/try/views
+          find tmp/runtime output -name 'turning.mp4' -exec cp {} tmp/try/ \;
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: |
+            tmp/try/*.png
+            tmp/try/*.log
+            tmp/try/*.glb
+            tmp/try/*.mp4
+            tmp/try/views
+            tmp/runtime/**/*.log

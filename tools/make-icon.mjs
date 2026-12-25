@@ -17,6 +17,7 @@
 
 import { writeFile } from 'node:fs/promises';
 import { projectPath } from '../lib/paths.mjs';
+import { encodeRgbaPng } from './png-rgba.mjs';
 
 const SIZES = [16, 24, 32, 48, 64, 128, 256];
 const SS = 4; // supersampling factor per axis
@@ -169,3 +170,8 @@ const target = projectPath('desktop', 'build', 'icon.ico');
 await writeFile(target, ico);
 console.log(`icon.ico  ${images.length} sizes (${SIZES.join(', ')})  ${(ico.length / 1024).toFixed(1)} KB`);
 console.log(target);
+
+// Macs want one large picture; electron-builder makes the other sizes from it.
+const rgba = render(1024);
+for (let i = 0; i < rgba.length; i += 4) [rgba[i], rgba[i + 2]] = [rgba[i + 2], rgba[i]];
+await writeFile(projectPath('desktop', 'build', 'icon.png'), encodeRgbaPng(rgba, 1024));

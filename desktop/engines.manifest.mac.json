@@ -1,0 +1,24 @@
+{
+  "note": "What a Mac downloads on first run. FFmpeg and COLMAP ship inside the Mac app (tools/mac/build-engines.sh), because no one publishes builds that run without Homebrew.",
+  "engines": [
+    {
+      "id": "openmvs",
+      "note": "builds the surface",
+      "name": "OpenMVS 2.4.0",
+      "reason": "Builds the dense surface and bakes the texture atlas.",
+      "url": "https://github.com/cdcseacave/openMVS/releases/download/v2.4.0/OpenMVS_macOS_arm64.zip",
+      "archive": "zip",
+      "approxBytes": 68347008,
+      "sha256": "3d4c616c97031b1ab6e2eecb0ddd5614fb99513c0782a32c9350602faf38799b",
+      "stripRoot": false,
+      "into": "openmvs",
+      "verify": [
+        "InterfaceCOLMAP",
+        "DensifyPointCloud",
+        "ReconstructMesh",
+        "TextureMesh"
+      ],
+      "pinnedBecause": "The only release with Mac programs. They need nothing but macOS itself."
+    }
+  ]
+}

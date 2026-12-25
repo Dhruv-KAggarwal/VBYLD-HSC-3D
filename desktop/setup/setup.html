@@ -41,7 +41,7 @@
 <div class="wrap">
   <p class="brand"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21.5 7.5v9L12 22l-9.5-5.5v-9z" fill="#e8500f"/><path d="M12 2 21.5 7.5 12 13 2.5 7.5z" fill="#fff" fill-opacity=".42"/><path d="M12 13v9l-9.5-5.5v-9z" fill="#000" fill-opacity=".2"/></svg>Skyforge</p>
   <h1>One download, then you are ready</h1>
-  <p>Skyforge builds models on this PC with a few large programs. They are fetched once, checked, and kept when the app updates.</p>
+  <p>Skyforge builds models on your own computer with a few large programs. They are fetched once, checked, and kept when the app updates.</p>
 
   <div class="panel" id="list"></div>
   <div class="bar"><i id="bar"></i></div>
@@ -64,15 +64,8 @@
   const errorBox = document.getElementById('error');
   const where = document.getElementById('where');
 
-  const ENGINES = [
-    { id: 'ffmpeg',  name: 'FFmpeg',            note: 'reads the video' },
-    { id: 'colmap',  name: 'COLMAP 4.2 (CUDA)', note: 'finds where the camera was' },
-    { id: 'openmvs', name: 'OpenMVS 2.3.0',     note: 'builds the surface' },
-    { id: 'cudnn',   name: 'cuDNN 9 runtime',   note: 'optional, finds more detail' },
-  ];
-
   const rows = new Map();
-  for (const engine of ENGINES) {
+  function addRow(engine) {
     const row = document.createElement('div');
     row.className = 'row';
     row.innerHTML = '<span class="dot"></span>'
@@ -124,6 +117,7 @@
 
   (async () => {
     const info = await window.skyforge.paths();
+    info.engines.forEach(addRow);
     where.textContent = 'Programs go to ' + info.enginesRoot + '. Your models are kept in ' + info.runtimeRoot + '.';
   })();
 

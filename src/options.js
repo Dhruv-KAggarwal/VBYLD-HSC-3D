@@ -1,3 +1,6 @@
+/** What to call the computer this runs on. */
+export const COMPUTER = /Mac/i.test(navigator.platform) ? 'Mac' : 'PC';
+
 /** The choices offered when making a model, and the words used for them. */
 
 export const QUALITY = [

@@ -32,6 +32,19 @@ Each runs as a separate program that Skyforge starts.
 | cuDNN 9 | NVIDIA licence | Downloaded by the user from PyPI; not redistributed |
 | OpenMVS 2.3.0 | AGPL-3.0 | See below |
 
+## Shipped inside the Mac app only
+
+Built by `tools/mac/build-engines.sh`, with the libraries they need from Homebrew.
+
+| Component | Licence |
+|---|---|
+| FFmpeg 8.1, without its GPL parts, and libwebp | LGPL; BSD-3-Clause |
+| COLMAP 4.2, without SiftGPU, LSD and CGAL | BSD-3-Clause |
+| Ceres, SuiteSparse, OpenImageIO, Boost and the other libraries COLMAP needs | Mostly permissive. SuiteSparse has GPL and LGPL parts; check them before selling the Mac app |
+
+The Mac app downloads OpenMVS 2.4.0 (AGPL-3.0) from its publisher on first start, so
+points 1 and 2 below apply to it as well.
+
 ## Downloaded only when someone installs the AI add-on
 
 | Component | Licence |
