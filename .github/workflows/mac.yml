@@ -25,15 +25,24 @@ jobs:
 
       - name: Keep built engines between runs
         id: engines
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             engines/ffmpeg
             engines/colmap
-          key: mac-engines-${{ hashFiles('tools/mac/*') }}
+          key: mac-engines-${{ hashFiles('tools/mac/build-engines.sh', 'tools/mac/bundle-libs.mjs') }}
       - name: Build FFmpeg and COLMAP
         if: steps.engines.outputs.cache-hit != 'true'
-        run: bash tools/mac/build-engines.sh
+        run: bash tools/mac/say-why.sh bash tools/mac/build-engines.sh
+      # Saved at once, so a later failure does not cost another 25 minutes.
+      - name: Save the engines
+        if: steps.engines.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            engines/ffmpeg
+            engines/colmap
+          key: ${{ steps.engines.outputs.cache-primary-key }}
 
       - run: npm ci
       - run: npm run setup:models
@@ -59,12 +68,12 @@ jobs:
         run: |
           # An empty secret is not the same as none.
           for name in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do [ -n "${!name}" ] || unset "$name"; done
-          npm run dist:mac
+          bash tools/mac/say-why.sh npm run dist:mac
       - uses: actions/upload-artifact@v4
         with: { name: Skyforge-Mac, path: release/Skyforge-Mac.dmg, if-no-files-found: error }
 
       - name: Install from the disk image, without Homebrew's libraries, and open it
-        run: node tools/mac/try-app.mjs release/Skyforge-Mac.dmg tmp/try
+        run: bash tools/mac/say-why.sh node tools/mac/try-app.mjs release/Skyforge-Mac.dmg tmp/try
       - name: Build a model from a video with the installed app's engines
         timeout-minutes: 90
         run: |
@@ -72,7 +81,7 @@ jobs:
           export FFMPEG_PATH="$PWD/$app/engines/ffmpeg/bin/ffmpeg" FFPROBE_PATH="$PWD/$app/engines/ffmpeg/bin/ffprobe"
           export COLMAP_PATH="$PWD/$app/engines/colmap/bin/colmap" SKYFORGE_ENGINES="$HOME/Library/Application Support/Skyforge/engines"
           export SKYFORGE_RUNTIME="$PWD/tmp/runtime"
-          time node reconstruct-cli.mjs website/static/media/campus.mp4 --fast --frames=48
+          time bash tools/mac/say-why.sh node reconstruct-cli.mjs website/static/media/campus.mp4 --fast --frames=48
           model=$(find tmp/runtime output -name model.glb -size +100k | head -1)
           test -n "$model"
           cp "$model" tmp/try/model.glb
