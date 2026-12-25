@@ -15,7 +15,7 @@ const PARALLEL = 2;
 const remember = (id) => { try { if (id) localStorage.setItem(STORAGE_KEY, id); else localStorage.removeItem(STORAGE_KEY); } catch { /* storage is optional */ } };
 const recall = () => { try { return localStorage.getItem(STORAGE_KEY); } catch { return null; } };
 
-export function MultiVideoUpload({ session, onSession, onPending, quality, frames, disabled }) {
+export function MultiVideoUpload({ session, onSession, onPending, quality, frames, disabled, incoming = null, onIncomingTaken }) {
   const [uploads, setUploads] = useState([]);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState(null);
@@ -97,6 +97,13 @@ export function MultiVideoUpload({ session, onSession, onPending, quality, frame
     pump();
   }, [pump]);
 
+  // Files chosen before this list was on screen.
+  useEffect(() => {
+    if (!incoming?.length) return;
+    onIncomingTaken();
+    add(incoming);
+  }, [incoming, onIncomingTaken, add]);
+
   const cancel = (upload) => {
     upload.item.cancelled = true;
     queue.current = queue.current.filter((i) => i !== upload.item);
@@ -139,7 +146,7 @@ export function MultiVideoUpload({ session, onSession, onPending, quality, frame
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true); } }}
         onDragLeave={() => setDragging(false)}
         onDrop={(e) => { e.preventDefault(); setDragging(false); if (!disabled) add([...e.dataTransfer.files]); }}
-        className={`panel p-4 text-center transition-colors ${dragging ? 'border-jet-500 bg-jet-500/5' : ''}`}
+        className={`panel p-4 text-center transition-colors ${dragging ? 'border-accent bg-accent/5' : ''}`}
       >
         <div className="text-sm mb-1">Drop several videos of one place</div>
         <div className="kicker mb-3 normal-case tracking-normal">MP4, MOV, AVI, MKV and anything else FFmpeg decodes. Flights should overlap.</div>
@@ -157,13 +164,13 @@ export function MultiVideoUpload({ session, onSession, onPending, quality, frame
       {uploads.map((upload) => (
         <div key={upload.key} className="panel p-2">
           <div className="flex justify-between gap-2 text-xs">
-            <span className="truncate">{upload.name} <span className="text-mist-400">({formatBytes(upload.size)})</span></span>
+            <span className="truncate">{upload.name} <span className="text-muted">({formatBytes(upload.size)})</span></span>
             <button type="button" className="btn py-0 px-2 text-[11px]" onClick={() => cancel(upload)}>{upload.error ? 'Dismiss' : 'Cancel'}</button>
           </div>
-          {upload.error ? <p className="text-xs text-red-300 mt-1" role="alert">{upload.error}</p> : (
+          {upload.error ? <p className="text-xs text-danger mt-1" role="alert">{upload.error}</p> : (
             <>
-              <div className="h-1 mt-1.5 rounded-full bg-ink-800 overflow-hidden" role="progressbar" aria-valuenow={Math.round(upload.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
-                <div className="h-full bg-jet-500" style={{ width: `${upload.progress * 100}%` }} />
+              <div className="h-1 mt-1.5 rounded-full bg-sunken overflow-hidden" role="progressbar" aria-valuenow={Math.round(upload.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+                <div className="h-full bg-accent" style={{ width: `${upload.progress * 100}%` }} />
               </div>
               <div className="kicker mt-1">{upload.status} {Math.round(upload.progress * 100)}%</div>
             </>
@@ -206,7 +213,7 @@ export function MultiVideoUpload({ session, onSession, onPending, quality, frame
                   estimate.estimatedWorkingBytes && ['Working disk space', `~${formatBytes(estimate.estimatedWorkingBytes)}`],
                 ]}
               />
-              {estimate.warnings?.map((w) => <p key={w} className="text-xs text-amber-ui mt-1">{w}</p>)}
+              {estimate.warnings?.map((w) => <p key={w} className="text-xs text-warn mt-1">{w}</p>)}
             </div>
           )}
           <button type="button" className="btn py-1 px-2 text-xs" disabled={disabled} onClick={clearAll}>Remove all</button>

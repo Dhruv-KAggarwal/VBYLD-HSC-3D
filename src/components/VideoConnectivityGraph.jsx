@@ -5,9 +5,9 @@ import { componentUrl, getConnectivity, getJobVideos, jobThumbnailUrl } from '..
 import { Notice, Stats, formatDuration, show } from './ui.jsx';
 
 const EDGE = {
-  strong: { color: '#2fd39a', width: 3, dash: null, label: 'Strong overlap' },
-  weak: { color: '#f5b445', width: 2, dash: null, label: 'Weak overlap' },
-  insufficient: { color: '#8ea3b8', width: 1, dash: '4 4', label: 'Too few matches to trust' },
+  strong: { color: 'var(--color-good)', width: 3, dash: null, label: 'Strong overlap' },
+  weak: { color: 'var(--color-warn)', width: 2, dash: null, label: 'Weak overlap' },
+  insufficient: { color: 'var(--color-muted)', width: 1, dash: '4 4', label: 'Too few matches to trust' },
 };
 
 function Graph({ connectivity, labelOf }) {
@@ -30,7 +30,7 @@ function Graph({ connectivity, labelOf }) {
             <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={style.color} strokeWidth={style.width} strokeDasharray={style.dash || undefined}>
               <title>{`${labelOf(edge.a)} and ${labelOf(edge.b)}: ${edge.verifiedPairs} verified pairs, ${edge.inlierMatches} matches`}</title>
             </line>
-            <text x={(x1 + x2) / 2} y={(y1 + y2) / 2} fontSize="9" fill="#b6c6d6" textAnchor="middle">{edge.verifiedPairs}</text>
+            <text x={(x1 + x2) / 2} y={(y1 + y2) / 2} fontSize="9" fill="var(--color-ink-soft)" textAnchor="middle">{edge.verifiedPairs}</text>
           </g>
         );
       })}
@@ -39,10 +39,10 @@ function Graph({ connectivity, labelOf }) {
         const lost = disconnected.has(node.id);
         return (
           <g key={node.id}>
-            <circle cx={x} cy={y} r="17" fill="#141c26" stroke={lost ? '#ef4444' : '#2fd39a'} strokeWidth="2" strokeDasharray={lost ? '3 3' : undefined}>
+            <circle cx={x} cy={y} r="17" fill="var(--color-card)" stroke={lost ? 'var(--color-danger)' : 'var(--color-good)'} strokeWidth="2" strokeDasharray={lost ? '3 3' : undefined}>
               <title>{`${labelOf(node.id)}: ${lost ? 'disconnected from the main group' : 'connected'}`}</title>
             </circle>
-            <text x={x} y={y + 4} fontSize="12" fill="#d8e3ed" textAnchor="middle">{i + 1}</text>
+            <text x={x} y={y + 4} fontSize="12" fill="var(--color-ink)" textAnchor="middle">{i + 1}</text>
           </g>
         );
       })}
@@ -111,7 +111,7 @@ export function VideoConnectivityGraph({ job, onOpenComponent }) {
           return (
             <li key={video.id} className="panel p-2">
               <div className="flex gap-2 items-center">
-                <img src={jobThumbnailUrl(job.id, video.id)} alt="" className="w-14 h-9 object-cover rounded bg-ink-700" />
+                <img src={jobThumbnailUrl(job.id, video.id)} alt="" className="w-14 h-9 object-cover rounded bg-line" />
                 <span className="text-xs truncate">{i + 1}. {labelOf(video.id)}</span>
               </div>
               <Stats
@@ -158,7 +158,7 @@ export function VideoConnectivityGraph({ job, onOpenComponent }) {
               <button type="button" className="btn py-0.5 px-2 text-[11px]" onClick={() => onOpenComponent(component.component)}>View</button>
               <a className="btn py-0.5 px-2 text-[11px]" href={componentUrl(job.id, component.component)} download={`component-${component.component}.glb`}>Download</a>
             </div>
-          ) : <p className="text-amber-ui">{component.reason}</p>}
+          ) : <p className="text-warn">{component.reason}</p>}
           <p className="kicker normal-case tracking-normal">It shares no coordinate frame with the main model.</p>
         </div>
       ))}

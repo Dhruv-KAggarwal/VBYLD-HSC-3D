@@ -13,28 +13,18 @@ don't call them by hand. Point the pipeline at a specific Python with the
 | Upgrade | What it does | Script | Turn off with |
 |---|---|---|---|
 | Blur filter | Drops blurry frames (Node, always on) | `lib/preprocess.mjs` | `SKYFORGE_NO_BLURFILTER=1` |
-| Sky/dynamic masking | Removes sky + cars/people at the source | `mask_frames.py` | `SKYFORGE_NO_MASK=1` |
 | hloc + LightGlue | Learned features + matching (robust) | `hloc_match.py` | `SKYFORGE_NO_HLOC=1` |
 | GLOMAP | Global SfM (faster, more complete poses) | *(binary)* | `SKYFORGE_NO_GLOMAP=1` |
 | Splatfacto (3DGS) | Photoreal Gaussian-splat branch | `train_splat.py` | `SKYFORGE_NO_SPLAT=1` |
 
 ---
 
-## 1. Sky / dynamic masking (lightest — do this first)
-
-Removes the white sky/cloud "ceiling" and moving vehicles so they never become
-ghost geometry. The default back-end is a fast colour+connectivity sky segmenter
-needing only OpenCV/numpy (no GPU):
-
-```bash
-pip install -r tools/python/requirements-mask.txt
-```
-
-That's it — the next reconstruction auto-detects it and masks the sky.
-(The learned SAM 2 + GroundingDINO back-end is scaffolded in `mask_frames.py`;
-wire in your model weights there if you want prompt-driven object masking.)
+Sky masking no longer needs Python: it runs in Node (`lib/skymask.mjs`).
 
 ## 2. hloc + LightGlue (biggest robustness jump)
+
+**SuperPoint's weights are for non-commercial research only, so this is not
+shipped with the app. Do not use it for paid work.**
 
 Learned SuperPoint features + LightGlue matching → a COLMAP database. Needs a
 CUDA PyTorch.

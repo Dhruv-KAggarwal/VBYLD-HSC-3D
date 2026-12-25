@@ -11,6 +11,7 @@ tmp/
 engines/ffmpeg/
 engines/colmap/
 engines/openmvs/
+engines/openmvs-texture/
 engines/*.zip
 engines/*.7z
 engines/*.rar
@@ -40,6 +41,12 @@ Thumbs.db
 # `npm run setup:cudnn`)
 engines/cudnn/
 
+# AI add-on and models: `npm run setup:ai` (~12 GB) and `npm run setup:models`
+engines/ai-runtime/
+engines/ai/
+engines/ai-stuck.zip.d/
+engines/models/
+
 # Gaussian-splat trainer virtualenv (~3 GB, installed by `npm run setup:splat`)
 .venv-splat/
 
@@ -48,6 +55,9 @@ engines/cudnn/
 
 # Claude Code local settings (machine-specific paths)
 .claude/settings.local.json
+
+# Compiled by tools/build-native.mjs
+lib/native/*.exe
 
 # Python bytecode
 __pycache__/
@@ -63,3 +73,8 @@ desktop/sample/*
 
 # Built installers. A 152 MB EXE belongs on GitHub Releases, not in git.
 release/
+
+# Local self-contained test build (tools/make-portable.mjs), ~3 GB
+Skyforge-Test/
+website/public/
+desktop/integrity.json

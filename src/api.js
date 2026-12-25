@@ -89,11 +89,15 @@ export async function startReconstruction(file, options) {
     'X-Quality': options.quality,
     'X-Altitude': String(options.altitude),
   };
+  if (options.capture) headers['X-Capture-Type'] = options.capture;
+  if (options.subjectHeight) headers['X-Subject-Height'] = String(options.subjectHeight);
   if (options.frames) headers['X-Frames'] = String(options.frames);
   if (options.threads) headers['X-Threads'] = String(options.threads);
   if (options.splat) headers['X-Splat'] = '1';
   if (options.dsm) headers['X-Dsm'] = '1';
-  if (options.maskDynamic) headers['X-Mask-Dynamic'] = '1';
+  if (options.runOn === 'remote') headers['X-Run-On'] = 'remote';
+  if (options.oneSide) headers['X-One-Side'] = '1';
+  if (options.pick) headers['X-Pick'] = encodeURIComponent(JSON.stringify(options.pick));
   if (options.enhance) headers['X-Enhance'] = encodeURIComponent(JSON.stringify(options.enhance));
 
   const response = await fetch(`${API}/api/reconstruct`, { method: 'POST', headers, body: file });
@@ -237,11 +241,42 @@ export function uploadVideo(sessionId, file, { replace = null, onProgress = null
 export const startMultiReconstruction = (uploadId, options) => request('/api/reconstruct', json('POST', { uploadId, options }));
 
 // ---------------------------------------------------------------------------
+// The account, and the GPU that does the work
+// ---------------------------------------------------------------------------
+
+export const getAccount = () => request('/api/account');
+export const signIn = () => request('/api/account/sign-in', { method: 'POST' });
+export const signOut = () => request('/api/account/sign-out', { method: 'POST' });
+export const refreshAccount = () => request('/api/account/refresh', { method: 'POST' });
+
+export const getGpu = () => request('/api/gpu');
+export const getAi = () => request('/api/ai');
+export const installAi = () => request('/api/ai/install', { method: 'POST' });
+export const stopAi = () => request('/api/ai/stop', { method: 'POST' });
+
+/** Each answers with the changed half of what getGpu gives. */
+export const connectGpu = (address, key) => request('/api/gpu/use', json('POST', { address, key }));
+export const forgetGpu = () => request('/api/gpu/use', { method: 'DELETE' });
+export const shareGpu = (settings) => request('/api/gpu/share', json('POST', settings));
+
+// ---------------------------------------------------------------------------
+// Picking the subject
+// ---------------------------------------------------------------------------
+
+/** Load a still into the outline model; the id is for the clicks that follow. */
+export const prepareOutline = (picture) => request('/api/outline', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: picture });
+export const drawOutline = (id, points) => request(`/api/outline/${id}`, json('POST', { points }));
+export const uploadFrameUrl = (id, videoId, seconds) => `${API}/api/uploads/${id}/videos/${videoId}/frame?t=${seconds.toFixed(2)}`;
+
+// ---------------------------------------------------------------------------
 // Job products: videos, repair, levels of detail, confidence
 // ---------------------------------------------------------------------------
 
 const job = (id, path) => `/api/reconstruct/${id}/${path}`;
 
+export const getPlacement = (id) => request(job(id, 'satellite'));
+export const savePlacement = (id, value) => request(job(id, 'satellite'), json('POST', value));
+export const startRescale = (id, factor) => request(job(id, 'rescale'), json('POST', { factor }));
 export const getArtifacts = (id) => request(job(id, 'artifacts'));
 export const setActiveModel = (id, model) => request(job(id, 'active-model'), json('POST', { model }));
 export const getJobVideos = (id) => request(job(id, 'videos'));
@@ -257,7 +292,8 @@ export const getMeshQuality = async (id) => {
 };
 export const startRepair = (id, settings) => request(job(id, 'repair'), json('POST', settings));
 export const getRepairReport = (id) => request(job(id, 'repair-report'));
-export const startCompletion = (id) => request(job(id, 'completion'), json('POST', {}));
+export const startCompletion = (id, settings = {}) => request(job(id, 'completion'), json('POST', settings));
+export const getCompletion = (id) => request(job(id, 'completion'));
 export const completionUrl = (id, token = '') => `${API}${job(id, 'completion/model')}?t=${encodeURIComponent(token)}`;
 export const startConfidence = (id, settings) => request(job(id, 'confidence/analyze'), json('POST', settings));
 export const getConfidence = (id, model) => request(job(id, `confidence${model ? `?model=${model}` : ''}`));

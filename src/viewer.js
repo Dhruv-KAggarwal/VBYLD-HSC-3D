@@ -41,6 +41,7 @@ import { MeshBVH } from '../lib/bvh.mjs';
 import { FaceOverlay } from './viewer/overlay-renderer.js';
 import { ComparisonController } from './viewer/comparison-controller.js';
 import { LodManager } from './viewer/lod-manager.js';
+import { SatelliteController } from './viewer/satellite-controller.js';
 import { SplatView } from './viewer/splat-view.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -49,7 +50,6 @@ export class ModelViewer {
   constructor(canvas) {
     this.canvas = canvas;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0f1821);
 
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 100000);
     this.camera.position.set(140, 90, 160);
@@ -85,8 +85,9 @@ export class ModelViewer {
     this.fill.position.set(-90, 40, -70);
     this.scene.add(this.fill);
 
-    this.grid = new THREE.GridHelper(400, 24, 0x4d6f7a, 0x2a4a52);
+    this.grid = new THREE.GridHelper(400, 24, 0xffffff, 0xffffff);
     this.scene.add(this.grid);
+    this.setTheme('light');
 
     // --- Navigation ---------------------------------------------------------
     this.orbit = new OrbitControls(this.camera, canvas);
@@ -137,6 +138,7 @@ export class ModelViewer {
     // --- Enhancements -------------------------------------------------------
     this.overlay = new FaceOverlay();
     this.comparison = new ComparisonController(this);
+    this.satellite = new SatelliteController(this);
     this.lod = null;
     this.inspect = false;
     this.wireframe = false;
@@ -472,6 +474,8 @@ export class ModelViewer {
 
   clearModel({ keepMeasure = false } = {}) {
     this.comparison.disable();
+    // Reloading the same scene (filled sides, a new level) keeps the map.
+    if (!keepMeasure) this.satellite.disable();
     this.closeLod();
     this.overlay.detach();
     this.clearHighlight();
@@ -500,7 +504,8 @@ export class ModelViewer {
     // A town model spans hundreds of metres but we want to stand next to a
     // wall, so the near plane has to be small in absolute terms, not relative.
     // Near/far ratio kept modest, or distant surfaces flicker into each other.
-    this.camera.near = Math.min(0.5, Math.max(0.05, radius / 5000));
+    // A scanned object can be smaller than that near plane, hence radius / 20.
+    this.camera.near = Math.min(0.5, Math.max(Math.min(0.05, radius / 20), radius / 5000));
     this.camera.far = radius * 60;
     this.camera.updateProjectionMatrix();
 
@@ -536,7 +541,7 @@ export class ModelViewer {
     if (!data) { this.setFocusClip(false); return; }
     this.splatView.align(data.reconstructionToViewer);
     // Speeds, markers and walking scale with the filmed area, not the horizon.
-    this.boundsRadius = Math.max(10, data.focus.radius);
+    this.boundsRadius = Math.max(0.05, data.focus.radius);
     this.moveSpeed = Math.max(0.1, this.boundsRadius / 60);
     const y = data.focus.center[1];
     this.grid.position.set(data.focus.center[0], Math.min(this.grid.position.y, y), data.focus.center[2]);
@@ -612,6 +617,30 @@ export class ModelViewer {
     if (this.objects.cloud) this.objects.cloud.visible = !comparing && this.layers.points === true;
     this.grid.visible = this.layers.grid !== false;
     this.invalidate();
+  }
+
+  /** The backdrop and ground grid for the light or dark interface. */
+  setTheme(theme) {
+    const [top, bottom, line, strength] = theme === 'dark'
+      ? ['#1c242c', '#0c1014', 0x8fa3b5, 0.22] : ['#c9d6e1', '#f3f5f7', 0x51626f, 0.28];
+    const canvas = document.createElement('canvas');
+    canvas.width = 2;
+    canvas.height = 256;
+    const context = canvas.getContext('2d');
+    const sky = context.createLinearGradient(0, 0, 0, 256);
+    sky.addColorStop(0, top);
+    sky.addColorStop(1, bottom);
+    context.fillStyle = sky;
+    context.fillRect(0, 0, 2, 256);
+    this.scene.background?.dispose?.();
+    this.scene.background = new THREE.CanvasTexture(canvas);
+    this.scene.background.colorSpace = THREE.SRGBColorSpace;
+    this.grid.material.color.set(line);
+    this.grid.material.vertexColors = false;
+    this.grid.material.transparent = true;
+    this.grid.material.opacity = strength;
+    this.grid.material.needsUpdate = true;
+    this.invalidate?.();
   }
 
   /**
@@ -958,6 +987,7 @@ export class ModelViewer {
     this.perf.last = now;
     if (this.splatView.visible) this.splatView.render(this.camera);
     else if (this.comparison.active) this.comparison.render(this.renderer, this.scene, this.camera);
+    else if (this.satellite.active) this.satellite.render(this.renderer, this.scene, this.camera);
     else this.renderer.render(this.scene, this.camera);
     const spent = performance.now() - now;
     this.perf.frameMs = this.perf.frameMs == null ? spent : this.perf.frameMs * 0.9 + spent * 0.1;

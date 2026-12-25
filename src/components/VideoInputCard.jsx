@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { uploadThumbnailUrl } from '../api.js';
 import { Field, Toggle, formatBytes, formatDuration } from './ui.jsx';
 
-const QUALITY_STYLE = { good: 'text-jet-400', fair: 'text-amber-ui', poor: 'text-red-300', unknown: 'text-mist-400' };
+const QUALITY_STYLE = { good: 'text-accent-ink', fair: 'text-warn', poor: 'text-danger', unknown: 'text-muted' };
 const CAMERA_MODELS = [
   ['SIMPLE_RADIAL', 'Simple radial (default)'],
   ['RADIAL', 'Radial'],
@@ -45,7 +45,7 @@ export function VideoInputCard({
         <img
           src={uploadThumbnailUrl(sessionId, video)}
           alt=""
-          className="w-20 h-12 object-cover rounded bg-ink-700 shrink-0"
+          className="w-20 h-12 object-cover rounded bg-line shrink-0"
         />
         <div className="min-w-0 flex-1">
           <div className="text-xs truncate" title={video.originalName}>{index + 1}. {draft.label || video.originalName}</div>
@@ -72,7 +72,7 @@ export function VideoInputCard({
         <button type="button" className="btn btn-danger py-0.5 px-2 text-[11px]" disabled={disabled} onClick={() => onRemove(video.id)}>Remove</button>
       </div>
       {open && (
-        <div className="mt-2 space-y-2 border-t border-ink-700 pt-2">
+        <div className="mt-2 space-y-2 border-t border-line pt-2">
           <Toggle checked={draft.enabled} disabled={disabled} label="Include in reconstruction" onChange={(v) => { set('enabled', v); commit({ enabled: v }); }} />
           <Field label="Label">{input('label', { placeholder: video.originalName, maxLength: 80 })}</Field>
           <div className="grid grid-cols-2 gap-2">

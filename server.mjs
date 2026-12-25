@@ -29,8 +29,23 @@ import { createTaskManager } from './lib/tasks.mjs';
 import { jobViews } from './lib/views.mjs';
 import { readJson, writeJson } from './lib/multivideo/manifest.mjs';
 import { preflight, sampleModelExists } from './lib/preflight.mjs';
+import { unthrottle } from './lib/unthrottle.mjs';
+import { normalizeCapture } from './lib/capture.mjs';
+import { refusal, SECURITY_HEADERS } from './lib/guard.mjs';
+import { createOutliner } from './lib/outline.mjs';
+import { normalizeSubject } from './lib/subject.mjs';
+import { safeExtension } from './lib/multivideo/video-input.mjs';
+import { createAccount } from './lib/account.mjs';
+import { askJson, explain, isKey, parseAddress } from './lib/remote/link.mjs';
+import { completeFromPicture } from './lib/ai/complete.mjs';
+import { depthInstalled } from './lib/ai/depth.mjs';
+import { aiInstalled, createAiInstaller } from './lib/ai/setup.mjs';
+import { runRemote } from './lib/remote/run.mjs';
+import { createShare } from './lib/remote/share.mjs';
 
 const port = Number(process.env.PORT || 8787);
+// Several stages (products, repair, turntable) run in this process, not in an engine.
+unthrottle(process.pid);
 
 // Anchor every path to this file, not to the shell working directory. The
 // previous resolve() calls meant starting the server from anywhere but the
@@ -42,6 +57,9 @@ const outputLatest = join(here, 'output', 'latest');
 const jobs = new Map();
 const uploads = createUploadStore({ root, commands });
 const tasks = createTaskManager();
+const outliner = createOutliner();
+const account = createAccount({ root });
+const aiInstaller = createAiInstaller();
 
 /**
  * Splat-trainer availability, probed once and cached.
@@ -82,14 +100,8 @@ const mime = {
   '.wasm': 'application/wasm',
 };
 
-function cors(response, type = 'application/json') {
-  response.setHeader('Access-Control-Allow-Origin', '*');
-  // X-Crs is gone: the old UI advertised a coordinate-system picker it never
-  // sent and the server never read. Without GPS there is no CRS to pick.
-  response.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-File-Name, X-Quality, X-Altitude, X-Frames, X-Threads, X-Splat, X-Dsm, X-Mask-Dynamic, X-Enhance');
-  response.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PATCH, DELETE, OPTIONS');
-  // A cross-origin reader needs these two visible to seek a video.
-  response.setHeader('Access-Control-Expose-Headers', 'Accept-Ranges, Content-Range, Content-Length, Content-Disposition');
+function baseHeaders(response, type = 'application/json') {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.setHeader(name, value);
   response.setHeader('Content-Type', type);
 }
 
@@ -98,7 +110,7 @@ function send(response, status, body, type = 'application/json') {
   // non-ASCII character (the middot in the hardware label, for one) arrives
   // as mojibake.
   if (type === 'application/json') type = 'application/json; charset=utf-8';
-  cors(response, type);
+  baseHeaders(response, type);
   response.writeHead(status);
   response.end(type.startsWith('application/json') && typeof body !== 'string' && !Buffer.isBuffer(body) ? JSON.stringify(body) : body);
 }
@@ -162,22 +174,33 @@ async function saveJobRecord(job) {
     status: job.status,
     quality: job.quality,
     altitude: job.altitude,
+    capture: job.capture || null,
+    pick: job.pick || null,
+    oneSide: job.oneSide || undefined,
+    shared: job.shared || undefined,
     maxFrames: job.maxFrames ?? job.frames ?? null,
     matching: job.matching || null,
     splat: Boolean(job.wantSplat),
     dsm: Boolean(job.wantDsm),
-    maskDynamic: Boolean(job.maskDynamic),
     enhance: job.enhance || null,
     warning: job.warning || null,
     error: job.error || null,
   }).catch(() => {});
 }
 
-function startJob(job) {
+/** Where the user's rented PC is remembered: {address, key}. */
+const remotePath = join(root, 'remote.json');
+
+function startJob(job, link = null) {
   job.createdAt = new Date().toISOString();
   jobs.set(job.id, job);
   saveJobRecord(job);
-  queueExclusive(() => reconstruct(job))
+  outliner.release().catch(() => {});
+  // Work on another PC does not wait for, or hold up, this PC's GPU.
+  const work = link
+    ? runRemote(job, link).then(() => { job.result = resultOnDisk(join(job.work, 'products')); })
+    : queueExclusive(() => (job.oneSide ? completeFromPicture(job) : reconstruct(job)));
+  work
     .then(() => { job.status = 'complete'; })
     .catch((error) => {
       job.status = 'error';
@@ -185,6 +208,58 @@ function startJob(job) {
       job.peaks?.stop();
     })
     .finally(() => saveJobRecord(job));
+}
+
+/**
+ * A job as the pipeline expects it, from the options of either kind of request.
+ * Everything is clamped here, so nothing further in has to distrust it.
+ */
+function describeJob({ id, work, fileName, options, ...rest }) {
+  return {
+    id,
+    work,
+    fileName,
+    quality: normalizeQuality(options.quality),
+    threads: options.threads ? normalizeThreads(options.threads) : null,
+    altitude: normalizeAltitude(options.altitude),
+    capture: normalizeCapture({ type: options.capture, subjectHeight: options.subjectHeight }),
+    pick: normalizeSubject(options.pick),
+    // Filmed from one side: the AI estimates the rest instead of photogrammetry.
+    oneSide: options.oneSide === true,
+    // Opt-in stages. The splat is the photoreal street-level branch and the
+    // DSM is the 2.5D heightfield; both cost real time, so neither runs
+    // unless the operator asked for it.
+    wantSplat: options.splat === true,
+    wantDsm: options.dsm === true,
+    enhance: normalizeEnhance(options.enhance),
+    // Kept as asked, for a build that is passed on to another PC.
+    options,
+    progress: 0,
+    stage: 'Queued behind another reconstruction',
+    status: 'processing',
+    cancelHooks: new Set(),
+    ...rest,
+  };
+}
+
+/** Why a build cannot start, as [status, message], or null. */
+async function cannotBuild({ link, shared, oneSide }) {
+  // On a lent GPU, the PC that asks has already answered for its account.
+  const refused = shared ? null : await account.refusal();
+  if (refused) return [402, refused];
+  if (link) return null;
+  if (oneSide && !aiInstalled()) return [409, 'The AI add-on is not installed on the PC that builds the model. Install it there first.'];
+  for (const [name, binary] of [['FFmpeg', commands.ffmpeg], ['COLMAP', commands.colmap]]) {
+    if (!existsSync(binary)) return [503, `${name} is not installed at ${binary}.`];
+  }
+  return null;
+}
+
+async function chosenLink(wanted) {
+  if (!wanted) return null;
+  const link = await readJson(remotePath);
+  if (!link?.address || !isKey(link.key)) throw Object.assign(new Error('No rented GPU is set up. Add its address and key first.'), { status: 409 });
+  return link;
 }
 
 /** The id the bundled sample reconstruction is served under. */
@@ -243,6 +318,27 @@ async function sampleJob() {
   };
 }
 
+/** The outputs a finished job has, read from its folder; null without a model. */
+function resultOnDisk(products) {
+  const pick = (...names) => names.map((name) => join(products, name)).find((path) => existsSync(path)) || null;
+  const model = pick('model.glb', 'terrain.glb');
+  return model && {
+    model,
+    texturedModel: pick('model.glb'),
+    terrain: pick('terrain.glb'),
+    pointCloud: pick('pointcloud.ply'),
+    mesh: pick('mesh.ply', 'terrain.ply'),
+    splat: pick('splat/splat.ply'),
+    ortho: pick('orthomosaic.png'),
+    // Old jobs predate the turntable stage, so this is usually null and
+    // the UI offers to render one on demand.
+    video: pick('turning.mp4'),
+    poster: pick('turning.png'),
+    metadata: pick('metadata.json'),
+    format: model.endsWith('model.glb') ? 'GLB textured 3D mesh + PLY cloud' : 'GLB terrain mesh + PLY point cloud',
+  };
+}
+
 async function listJobs() {
   const listed = [...jobs.values()].map(jobPayload);
   const withSample = async (entries) => {
@@ -261,13 +357,8 @@ async function listJobs() {
     // textured mesh on disk made the job invisible here: the library showed
     // nothing and the operator was told the model "was not saved".
     const products = join(root, id, 'products');
-    const glb = [
-      join(products, 'model.glb'),
-      join(products, 'terrain.glb'),
-    ].find((path) => existsSync(path));
+    if (!resultOnDisk(products)) continue;
     const metaPath = join(products, 'metadata.json');
-    if (!glb) continue;
-    const pick = (...names) => names.map((name) => join(products, name)).find((path) => existsSync(path)) || null;
     let metrics = null;
     try { metrics = JSON.parse(await readFile(metaPath, 'utf8')); } catch { /* ignore */ }
     const record = await readJson(join(root, id, 'job.json'));
@@ -285,21 +376,7 @@ async function listJobs() {
       startedAt: recoveredRun.startedAt,
       elapsedMs: recoveredRun.elapsedMs,
       etaMs: 0,
-      result: {
-        model: glb,
-        texturedModel: pick('model.glb'),
-        terrain: pick('terrain.glb'),
-        pointCloud: pick('pointcloud.ply'),
-        mesh: pick('mesh.ply', 'terrain.ply'),
-        splat: pick('splat/splat.ply'),
-        ortho: pick('orthomosaic.png'),
-        // Old jobs predate the turntable stage, so this is usually null and
-        // the UI offers to render one on demand.
-        video: pick('turning.mp4'),
-        poster: pick('turning.png'),
-        metadata: existsSync(metaPath) ? metaPath : null,
-        format: glb.endsWith('model.glb') ? 'GLB textured 3D mesh + PLY cloud' : 'GLB terrain mesh + PLY point cloud',
-      },
+      result: resultOnDisk(products),
       metrics,
       fileName: record?.fileName || metrics?.source || id,
       mode: record?.mode || 'single',
@@ -428,7 +505,7 @@ function streamFile(response, filePath, type, request = null) {
   const rangeHeader = request?.headers?.range;
 
   const head = (status, headers) => {
-    cors(response, type);
+    baseHeaders(response, type);
     response.setHeader('Content-Disposition', `inline; filename="${name}"`);
     response.setHeader('Accept-Ranges', 'bytes');
     // Products are rewritten in place when a job is re-run, so a cached copy
@@ -503,7 +580,7 @@ function writeSse(response, event, data) {
 }
 
 async function openJobStream(id, request, response) {
-  cors(response, 'text/event-stream; charset=utf-8');
+  baseHeaders(response, 'text/event-stream; charset=utf-8');
   response.writeHead(200, {
     'Cache-Control': 'no-cache, no-transform',
     Connection: 'keep-alive',
@@ -565,6 +642,11 @@ async function openJobStream(id, request, response) {
   await pump().catch(() => close());
 }
 
+/** A header holding URI-encoded JSON, or null. */
+function jsonHeader(value) {
+  try { return JSON.parse(decodeURIComponent(String(value))); } catch { return null; }
+}
+
 /** `X-Enhance` carries URI-encoded JSON, same shape as the multi-video options. */
 function enhanceFromHeader(value) {
   if (!value) return normalizeEnhance();
@@ -573,7 +655,7 @@ function enhanceFromHeader(value) {
 
 /** Progress of the enhancement task running against a job. */
 async function openTaskStream(id, request, response) {
-  cors(response, 'text/event-stream; charset=utf-8');
+  baseHeaders(response, 'text/event-stream; charset=utf-8');
   response.writeHead(200, {
     'Cache-Control': 'no-cache, no-transform',
     Connection: 'keep-alive',
@@ -613,6 +695,7 @@ const api = createApi({
   uploads,
   tasks,
   jobs,
+  outliner,
   send,
   streamFile,
   commands,
@@ -620,38 +703,107 @@ const api = createApi({
   hardware: async () => hardwareFromTelemetry(await sampleTelemetry()),
 });
 
+/** Whether this PC can build models, and what it has. */
+async function assessPc() {
+  const [ffmpeg, colmap, telemetry] = await Promise.all([
+    engineAvailable(commands.ffmpeg),
+    engineAvailable(commands.colmap),
+    sampleTelemetry(),
+  ]);
+  const hardware = hardwareFromTelemetry(telemetry);
+  const engines = {
+    ffmpeg,
+    colmap,
+    openmvs: existsSync(commands.openmvs),
+    cudnn: cudnnAvailable(),
+  };
+  // One verdict with the specific missing requirement named, so the UI can
+  // refuse a run that cannot finish instead of starting a doomed three-hour
+  // job and failing inside COLMAP.
+  const readiness = await preflight({
+    telemetry,
+    hardware,
+    engines,
+    runtimeRoot: root,
+    sampleAvailable: sampleModelExists(join(outputLatest, 'model.glb'), join(outputLatest, 'terrain.glb')),
+  });
+  return { ffmpeg, colmap, telemetry, hardware, readiness };
+}
+
+const share = createShare({
+  root,
+  jobs,
+  dispatch: (...args) => dispatch(...args),
+  send,
+  streamFile,
+  prepare: (work) => jobViews(work),
+  hello: async () => {
+    const { telemetry, readiness } = await assessPc();
+    return {
+      app: 'skyforge',
+      gpuName: telemetry?.gpu?.name || null,
+      ready: readiness.canReconstruct !== false,
+      reason: readiness.blockers?.[0]?.requirement || null,
+    };
+  },
+});
+
+/** Settings that only this PC may see or change: the account and the GPUs. */
+async function settingsRoutes(request, response, url) {
+  const route = `${request.method} ${url.pathname}`;
+  switch (route) {
+    case 'GET /api/account': send(response, 200, await account.view()); break;
+    case 'POST /api/account/sign-in': send(response, 200, await account.signIn()); break;
+    case 'POST /api/account/sign-out': send(response, 200, await account.signOut()); break;
+    case 'POST /api/account/refresh': send(response, 200, await account.refresh()); break;
+    case 'GET /api/gpu': {
+      const link = await readJson(remotePath);
+      send(response, 200, { use: link ? { address: link.address, name: link.name || null } : null, share: share.view() });
+      break;
+    }
+    case 'POST /api/gpu/use': {
+      const body = await readBody(request);
+      const { host, port: at } = parseAddress(body.address);
+      const key = String(body.key || '').trim();
+      if (!isKey(key)) throw Object.assign(new Error('That is not a complete key. Copy it again from the rented PC.'), { status: 400 });
+      const link = { address: `${host.includes(':') ? `[${host}]` : host}:${at}`, key };
+      let about;
+      try { about = await askJson(link, '/hello', { timeout: 12_000 }); } catch (error) {
+        throw Object.assign(new Error(explain(error)), { status: 502 });
+      }
+      if (!about.ready) throw Object.assign(new Error(`Connected, but that PC cannot build models yet: ${about.reason || 'its engines are missing'}`), { status: 409 });
+      await writeJson(remotePath, { ...link, name: String(about.gpuName || 'GPU').slice(0, 80) });
+      send(response, 200, { use: { address: link.address, name: about.gpuName } });
+      break;
+    }
+    case 'DELETE /api/gpu/use': await rm(remotePath, { force: true }); send(response, 200, { use: null }); break;
+    case 'GET /api/ai': send(response, 200, aiInstaller.view()); break;
+    case 'POST /api/ai/install': aiInstaller.start(); send(response, 202, aiInstaller.view()); break;
+    case 'POST /api/ai/stop': aiInstaller.stop(); send(response, 200, aiInstaller.view()); break;
+    case 'POST /api/gpu/share': send(response, 200, { share: await share.change(await readBody(request)) }); break;
+    default: return false;
+  }
+  return true;
+}
+
 async function handle(request, response) {
-  if (request.method === 'OPTIONS') return send(response, 204, '');
+  const refused = refusal(request.headers, { lan: Boolean(process.env.HOST) });
+  if (refused) return send(response, 403, { error: refused });
+  if (await settingsRoutes(request, response, new URL(request.url, `http://localhost:${port}`))) return undefined;
+  return dispatch(request, response);
+}
+
+/** `lent` is set when the request came over the shared-GPU line. */
+async function dispatch(request, response, lent = null) {
   const url = new URL(request.url, `http://localhost:${port}`);
   const idMatch = url.pathname.match(/^\/api\/reconstruct\/([^/]+)/);
   if (idMatch && !isSafeId(idMatch[1])) return send(response, 400, { error: 'Invalid job id.' });
-  if (url.pathname.startsWith('/api/') && await api(request, response, url)) return undefined;
+  if (url.pathname.startsWith('/api/') && await api(request, response, url, lent)) return undefined;
 
   if (request.method === 'GET' && url.pathname === '/api/health') {
-    const [ffmpeg, colmap, telemetry] = await Promise.all([
-      engineAvailable(commands.ffmpeg),
-      engineAvailable(commands.colmap),
-      sampleTelemetry(),
-    ]);
+    const { ffmpeg, colmap, telemetry, hardware, readiness } = await assessPc();
     const splat = splatSupport();
     const running = [...jobs.values()].filter((job) => job.status === 'processing');
-    const hardware = hardwareFromTelemetry(telemetry);
-    const engines = {
-      ffmpeg,
-      colmap,
-      openmvs: existsSync(commands.openmvs),
-      cudnn: cudnnAvailable(),
-    };
-    // One verdict with the specific missing requirement named, so the UI can
-    // refuse a run that cannot finish instead of starting a doomed three-hour
-    // job and failing inside COLMAP.
-    const readiness = await preflight({
-      telemetry,
-      hardware,
-      engines,
-      runtimeRoot: root,
-      sampleAvailable: sampleModelExists(join(outputLatest, 'model.glb'), join(outputLatest, 'terrain.glb')),
-    });
     return send(response, 200, {
       // Report what the GPU actually is, not whether an env var happens to be
       // unset — the old check was true on any machine with no GPU at all.
@@ -662,6 +814,8 @@ async function handle(request, response) {
       openmvs: existsSync(commands.openmvs),
       cudnn: cudnnAvailable(),
       splat: splat.available,
+      outline: outliner.available(),
+      aiFill: depthInstalled(),
       splatReason: splat.available ? null : splat.reason,
       latest: existsSync(join(outputLatest, 'model.glb')) || existsSync(join(outputLatest, 'terrain.glb')),
       ready: ffmpeg && colmap,
@@ -685,12 +839,12 @@ async function handle(request, response) {
   // Multi-video: the videos are already staged, so the body is JSON options.
   if (request.method === 'POST' && url.pathname === '/api/reconstruct'
     && String(request.headers['content-type'] || '').startsWith('application/json')) {
-    for (const [name, binary] of [['FFmpeg', commands.ffmpeg], ['COLMAP', commands.colmap]]) {
-      if (!existsSync(binary)) return send(response, 503, { error: `${name} is not installed at ${binary}.` });
-    }
     const body = await readBody(request);
     const options = body.options || {};
-    if (typeof body.uploadId !== 'string') return send(response, 400, { error: 'uploadId is required.' });
+    const link = await chosenLink(!lent && options.runOn === 'remote');
+    const problem = await cannotBuild({ link, shared: lent?.shared, oneSide: options.oneSide === true });
+    if (problem) return send(response, problem[0], { error: problem[1] });
+    if (typeof body.uploadId !== 'string' || (lent && !lent.mayUse(body.uploadId))) return send(response, 400, { error: 'uploadId is required.' });
     const id = randomUUID();
     const work = join(root, id);
     let session;
@@ -703,29 +857,20 @@ async function handle(request, response) {
     }
     const enabled = session.videos.filter((v) => v.settings.enabled);
     const maxFrames = Number(options.frames);
-    const job = {
+    const job = describeJob({
       id,
       work,
+      options,
       mode: 'multi',
+      shared: Boolean(lent),
       videoCount: enabled.length,
       fileName: enabled.length === 1 ? enabled[0].originalName : `${enabled.length} videos: ${enabled[0].originalName} …`,
-      quality: normalizeQuality(options.quality),
       maxFrames: Number.isFinite(maxFrames) && maxFrames > 0 ? Math.min(2000, Math.max(24, Math.round(maxFrames))) : null,
       frames: null,
-      threads: options.threads ? normalizeThreads(options.threads) : null,
-      altitude: normalizeAltitude(options.altitude),
       matching: options.matching === 'exhaustive' ? 'exhaustive' : 'auto',
       separateComponents: options.separateComponents !== false,
-      wantSplat: options.splat === true,
-      wantDsm: options.dsm === true,
-      maskDynamic: options.maskDynamic === true,
-      enhance: normalizeEnhance(options.enhance),
-      progress: 0,
-      stage: 'Queued behind another reconstruction',
-      status: 'processing',
-      cancelHooks: new Set(),
-    };
-    startJob(job);
+    });
+    startJob(job, link);
     return send(response, 202, { id });
   }
 
@@ -735,17 +880,17 @@ async function handle(request, response) {
 
     // Fail before the upload rather than after it: a multi-gigabyte transfer
     // that dies on a missing binary wastes the operator's time for nothing.
-    for (const [name, binary] of [['FFmpeg', commands.ffmpeg], ['COLMAP', commands.colmap]]) {
-      if (!existsSync(binary)) {
-        return send(response, 503, { error: `${name} is not installed at ${binary}.` });
-      }
-    }
+    const link = await chosenLink(request.headers['x-run-on'] === 'remote');
+    const problem = await cannotBuild({ link, oneSide: request.headers['x-one-side'] === '1' });
+    if (problem) return send(response, problem[0], { error: problem[1] });
 
     const id = randomUUID();
     const work = join(root, id);
     await mkdir(work, { recursive: true });
-    const fileName = String(request.headers['x-file-name'] || 'capture.mp4').replace(/[/\\]/g, '_');
-    const input = join(work, `input${extname(fileName) || '.mp4'}`);
+    let fileName = String(request.headers['x-file-name'] || 'capture.mp4');
+    try { fileName = decodeURIComponent(fileName); } catch { /* keep as sent */ }
+    fileName = fileName.replace(/[/\\]/g, '_');
+    const input = join(work, `input${safeExtension(fileName)}`);
     try {
       await pipeline(request, createWriteStream(input));
     } catch (error) {
@@ -757,30 +902,29 @@ async function handle(request, response) {
       return send(response, 400, { error: 'The uploaded video is empty or truncated.' });
     }
 
-    const job = {
+    const job = describeJob({
       id,
       work,
       input,
       fileName,
-      quality: normalizeQuality(request.headers['x-quality']),
       frames: normalizeFrames(request.headers['x-frames']),
-      threads: request.headers['x-threads'] ? normalizeThreads(request.headers['x-threads']) : null,
-      altitude: normalizeAltitude(request.headers['x-altitude']),
-      // Opt-in stages. The splat is the photoreal street-level branch and the
-      // DSM is the 2.5D heightfield; both cost real time, so neither runs
-      // unless the operator asked for it.
-      wantSplat: request.headers['x-splat'] === '1',
-      wantDsm: request.headers['x-dsm'] === '1',
-      maskDynamic: request.headers['x-mask-dynamic'] === '1',
-      // Optional and absent by default, so existing clients run exactly the
-      // pipeline they always did.
-      enhance: enhanceFromHeader(request.headers['x-enhance']),
-      progress: 0,
-      stage: 'Queued behind another reconstruction',
-      status: 'processing',
-      cancelHooks: new Set(),
-    };
-    startJob(job);
+      options: {
+        quality: request.headers['x-quality'],
+        frames: request.headers['x-frames'],
+        threads: request.headers['x-threads'],
+        altitude: request.headers['x-altitude'],
+        capture: request.headers['x-capture-type'],
+        subjectHeight: request.headers['x-subject-height'],
+        pick: jsonHeader(request.headers['x-pick']),
+        oneSide: request.headers['x-one-side'] === '1',
+        splat: request.headers['x-splat'] === '1',
+        dsm: request.headers['x-dsm'] === '1',
+        // Optional and absent by default, so existing clients run exactly the
+        // pipeline they always did.
+        enhance: enhanceFromHeader(request.headers['x-enhance']),
+      },
+    });
+    startJob(job, link);
     return send(response, 202, { id });
   }
 
@@ -875,7 +1019,7 @@ async function handle(request, response) {
     if (!filePath) {
       // A HEAD with a JSON body is a protocol violation and confuses fetch();
       // the status alone is the answer the UI is probing for.
-      if (request.method === 'HEAD') { cors(response); response.writeHead(404); response.end(); return; }
+      if (request.method === 'HEAD') { baseHeaders(response); response.writeHead(404); response.end(); return; }
       return send(response, 404, { error: 'Reconstruction output is not available.' });
     }
     streamFile(response, filePath, mime[extname(filePath)] || 'application/octet-stream', request);
@@ -904,6 +1048,7 @@ async function handle(request, response) {
 
 await mkdir(root, { recursive: true });
 await uploads.cleanupStale().catch(() => {});
+await share.restore();
 setInterval(() => { uploads.cleanupStale().catch(() => {}); }, 3600 * 1000).unref();
 const server = createServer((request, response) => handle(request, response).catch((error) => {
   if (response.headersSent) { response.destroy(); return; }
@@ -921,7 +1066,9 @@ server.on('error', (error) => {
   process.exitCode = 1;
 });
 server.timeout = 0;
-server.listen(port, () => {
+// Loopback only. The API has no authentication, takes uploads and serves files,
+// and without a host Node listens on every interface, i.e. to the whole Wi-Fi.
+server.listen(port, process.env.HOST || '127.0.0.1', () => {
   console.log(`Skyforge reconstruction console: http://localhost:${port}`);
 });
 
@@ -934,6 +1081,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     shuttingDown = true;
     console.log(`\nStopping engines and shutting down (${signal})...`);
     tasks.cancelAll();
+    aiInstaller.stop();
     for (const job of jobs.values()) {
       if (job.status !== 'processing') continue;
       job.cancelled = true;

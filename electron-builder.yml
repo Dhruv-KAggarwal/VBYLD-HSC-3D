@@ -18,19 +18,36 @@ directories:
 # The server is real Node code that spawns real executables, so it cannot live
 # inside the asar. Everything the pipeline needs is unpacked beside it.
 asar: true
+
+# Close the usual side doors into an Electron program: running it as a plain
+# Node, injecting code through environment variables or a debugger, and swapping
+# the packaged app for another.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+
 asarUnpack:
   - server.mjs
   - lib/**
   - tools/**
   - dist/**
-  - desktop/**
+  # desktop/ stays inside the sealed archive: it checks the files above.
+  - node_modules/{jpeg-js,onnxruntime-common,onnxruntime-node,three}/**
 
 files:
   - server.mjs
-  - reconstruct-cli.mjs
   - package.json
+  - THIRD-PARTY.md
   - lib/**
-  - tools/**
+  # Only the scripts the app runs. hloc_match.py stays out: the SuperPoint weights
+  # it uses are for non-commercial research only.
+  - tools/python/train_splat.py
+  - tools/python/complete_ai.py
+  - tools/python/ai-requirements.txt
+  - tools/python/triposg/**
   - dist/**
   - desktop/**
   # Dev-only and enormous: never ship these.
@@ -44,17 +61,33 @@ files:
   - '!.attic/**'
   - '!website/**'
   - '!src/**'
+  # Shipped once, by extraResources below.
+  - '!desktop/sample/**'
   - '!**/*.log'
   - '!**/*.exp'
   - '!**/*.lib'
   - '!**/__pycache__/**'
+  # Only 64-bit Windows is sold, and of three.js the server needs one file
+  # (see extraResources);
+  # the viewer has its own copy in dist.
+  - '!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**'
+  - '!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**'
+  - '!node_modules/three/{build,src}/**'
+  - '!node_modules/{adm-zip,global-agent}/**'
 
 # The bundled sample reconstruction, so the app opens on something even on a
 # machine that cannot reconstruct. Keep this small -- it is in every download.
 extraResources:
+  # electron-builder leaves out every package folder called examples.
+  - from: node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js
+    to: app.asar.unpacked/node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js
   - from: desktop/sample
     to: app.asar.unpacked/output/latest
     filter: ['**/*']
+  # Picking one thing out of a video, 76 MB, and filling gaps, 50 MB.
+  - from: engines/models
+    to: app.asar.unpacked/models
+    filter: ['sam2.1-tiny-*.onnx', 'depth-anything-v2-small-fp16.onnx']
 
 win:
   target:

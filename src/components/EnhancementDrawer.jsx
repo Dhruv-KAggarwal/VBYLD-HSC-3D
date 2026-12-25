@@ -9,20 +9,22 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   cancelTask, componentUrl, confidenceDataPath, getArtifacts, getBinary, getJobVideos, provenanceDataPath, setActiveModel, watchTask,
 } from '../api.js';
+import { X } from 'lucide-react';
 import { OVERLAY_DEFAULTS } from '../viewer/overlay-renderer.js';
 import { parseConfidence, parseProvenance } from '../viewer/sidecar.js';
 import { VideoConnectivityGraph } from './VideoConnectivityGraph.jsx';
 import { MeshRepairPanel } from './MeshRepairPanel.jsx';
 import { LODControl } from './LODControl.jsx';
 import { ConfidencePanel } from './ConfidencePanel.jsx';
+import { SatellitePanel } from './SatellitePanel.jsx';
 import { Notice, TaskProgress } from './ui.jsx';
 
-export const DRAWER_TABS = [
-  ['videos', 'Videos'], ['repair', 'Repair'], ['optimize', 'Optimize'], ['confidence', 'Confidence'],
-];
+const TITLES = {
+  videos: 'Videos used', repair: 'Repair the mesh', optimize: 'Lighter versions', confidence: 'How reliable each part is', satellite: 'Before and after',
+};
 
 export function EnhancementDrawer({
-  tab, onTab, onClose, job, viewer, lod, modelVersion, onReload,
+  tab, onClose, job, viewer, lod, modelVersion, onReload,
 }) {
   const [artifacts, setArtifacts] = useState(null);
   const [task, setTask] = useState(null);
@@ -61,7 +63,7 @@ export function EnhancementDrawer({
       binaries.current.clear();
       await refresh();
       // A finished repair or LOD run changes what should be on screen.
-      if (next.status === 'complete' && ['repair', 'lod', 'completion'].includes(next.operation)) onReload();
+      if (next.status === 'complete' && ['repair', 'lod', 'completion', 'rescale'].includes(next.operation)) onReload();
     });
   }, [jobId, refresh, onReload]);
 
@@ -121,7 +123,7 @@ export function EnhancementDrawer({
       // Overlays are recorded per face of the reconstruction, not of the filled copy.
       if (viewer.objects.mesh?.userData.completed) {
         viewer.setOverlayData(null);
-        if (wanted !== 'off') setOverlayNotice('Turn off "Filled sides" to see this overlay.');
+        if (wanted !== 'off') setOverlayNotice('Turn off "Estimated sides" in the View menu to see this.');
         return;
       }
       const repaired = artifacts.activeModel === 'repaired';
@@ -180,14 +182,12 @@ export function EnhancementDrawer({
   const shared = { job, viewer, artifacts, busy, onRun: run, overlay, onOverlay: changeOverlay };
 
   return (
-    <aside className="h-full min-h-0 w-[360px] shrink-0 max-w-[90vw] flex flex-col border-l border-ink-700 bg-ink-900 max-xl:absolute max-xl:right-0 max-xl:top-0 max-xl:z-30" aria-label="Enhancement tools">
-      <div className="flex items-center gap-1 p-2 border-b border-ink-700" role="tablist">
-        {DRAWER_TABS.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className={`btn py-1 px-2 text-xs ${tab === id ? 'btn-toggle-on' : ''}`} onClick={() => onTab(id)}>{label}</button>
-        ))}
-        <button type="button" className="btn py-1 px-2 text-xs ml-auto" aria-label="Close tools" onClick={onClose}>×</button>
+    <aside className="h-full min-h-0 w-[392px] shrink-0 max-w-[90vw] flex flex-col border-l border-line bg-panel max-xl:absolute max-xl:right-0 max-xl:top-0 max-xl:z-30" aria-label="Enhancement tools">
+      <div className="flex items-center justify-between pl-4 pr-2 h-12 border-b border-line shrink-0">
+        <h2 className="font-semibold">{TITLES[tab]}</h2>
+        <button type="button" className="btn btn-quiet px-2" aria-label="Close this panel" onClick={onClose}><X size={17} /></button>
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3" role="tabpanel">
+      <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
         {!jobId && <Notice>Open or start a reconstruction to use these tools.</Notice>}
         {error && <Notice kind="error">{error}</Notice>}
         {processing && tab !== 'videos' && <Notice>These tools can be run once the reconstruction finishes.</Notice>}
@@ -208,6 +208,9 @@ export function EnhancementDrawer({
             </div>
             <div hidden={tab !== 'confidence'}>
               <ConfidencePanel key={jobId} {...shared} record={record} videos={videos} approximate={level > 0} overlayNotice={overlayNotice} />
+            </div>
+            <div hidden={tab !== 'satellite'}>
+              {!processing && viewer && <SatellitePanel key={jobId} job={job} viewer={viewer} busy={busy} task={task} onRun={run} />}
             </div>
           </>
         )}

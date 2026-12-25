@@ -20,7 +20,7 @@ export function ConfidenceLegend({ overlay, onOverlay, wireframe, onWireframe })
           <li key={label} className="flex items-center gap-2 text-xs">
             <span className="w-3 h-3 rounded-sm" style={{ background: colors[index] }} />
             <span className="flex-1">{label}</span>
-            <span className="font-mono text-mist-400">{range}</span>
+            <span className="font-mono text-muted">{range}</span>
           </li>
         ))}
       </ul>

@@ -8,7 +8,7 @@ upload ids are validated before they touch the filesystem. Errors are
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/reconstruct` | **Single video** (unchanged): raw body, headers `X-File-Name`, `X-Quality`, `X-Altitude`, `X-Frames`, `X-Threads`, `X-Splat`, `X-Dsm`, `X-Mask-Dynamic`. Optional `X-Enhance`: URI-encoded JSON, see below. |
+| POST | `/api/reconstruct` | **Single video** (unchanged): raw body, headers `X-File-Name`, `X-Quality`, `X-Altitude`, `X-Frames`, `X-Threads`, `X-Splat`, `X-Dsm`, `X-Mask-Dynamic`, `X-Capture-Type`, `X-Subject-Height`, `X-Pick` (URI-encoded JSON), `X-One-Side: 1`, `X-Run-On: remote`. `X-File-Name` is URI-encoded. Optional `X-Enhance`: URI-encoded JSON, see below. |
 | POST | `/api/reconstruct` | **Multi-video**: `Content-Type: application/json`, body `{ "uploadId", "options" }`. |
 | GET | `/api/reconstruct/:id` | Job status. |
 | GET | `/api/reconstruct/:id/stream` | Server-sent events: `progress`, `log`, `done`. |
@@ -19,17 +19,32 @@ upload ids are validated before they touch the filesystem. Errors are
 | GET | `/api/reconstruct/:id/files` | Which kinds exist, with sizes. |
 | GET | `/api/jobs`, `/api/health`, `/api/telemetry` | |
 
+## Accounts, rented GPU and the AI add-on
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/account` | Whether accounts are on, who is signed in and on which plan. |
+| POST | `/api/account/sign-in`, `sign-out`, `refresh` | Sign-in returns a code to confirm on the website. |
+| GET | `/api/gpu` | The rented GPU in use, and whether this PC lends its own. |
+| POST, DELETE | `/api/gpu/use` | `{ "address": "host:8788", "key" }`. Connects before saving. The key is never returned. |
+| POST | `/api/gpu/share` | `{ "on": true, "port": 8788 }`. Returns the key to copy. |
+| GET | `/api/ai` | Whether the add-on is installed, or how far its download is. |
+| POST | `/api/ai/install`, `/api/ai/stop` | Starts or pauses the download. |
+
+None of these answer over a shared GPU line.
+
 ### `options` (multi-video) and `X-Enhance`
 
 ```json
 {
   "quality": "fast | balanced | detailed",
   "altitude": 82,
+  "capture": "drone | building | indoor | object | person",
+  "subjectHeight": null,
   "frames": 300,
   "threads": 8,
   "splat": false,
   "dsm": false,
-  "maskDynamic": false,
   "matching": "auto | exhaustive",
   "separateComponents": true,
   "enhance": {
@@ -44,7 +59,8 @@ upload ids are validated before they touch the filesystem. Errors are
 }
 ```
 
-`frames` is the total frame budget across all videos (24 to 2000). `X-Enhance`
+`capture` defaults to `drone`; `subjectHeight` (metres) sets scale for every other
+type and is ignored for drone jobs. `frames` is the total frame budget across all videos (24 to 2000). `X-Enhance`
 carries the `enhance` object. Without it a single-video job runs exactly the
 original pipeline.
 
@@ -78,6 +94,9 @@ Sessions idle for 24 h are deleted (`SKYFORGE_UPLOAD_TTL_HOURS`).
 | GET | `/api/reconstruct/:id/frames` | `frames.json`. |
 | GET | `/api/reconstruct/:id/artifacts` | Which derived products exist and are current, the active model, compression support. |
 | POST | `/api/reconstruct/:id/active-model` | `{ "model": "original" \| "repaired" }` |
+| GET | `/api/reconstruct/:id/satellite` | Saved map placement, or `{}`. |
+| POST | `/api/reconstruct/:id/satellite` | `{ lat, lon, align: { rotation, scale, east, north }, landmarks, error }`; the maths is in `lib/satellite.mjs`. |
+| POST | `/api/reconstruct/:id/rescale` | `{ factor }`: resize the model and every file made from it. `202 {task}`. |
 | GET | `/api/reconstruct/:id/mesh-quality` | Analysis; `202 {task}` if it had to be started. |
 | POST | `/api/reconstruct/:id/mesh-quality` | Re-run analysis. |
 | POST | `/api/reconstruct/:id/repair` | Body: repair settings. `202 {task}`. |

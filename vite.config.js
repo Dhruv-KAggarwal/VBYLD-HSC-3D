@@ -9,7 +9,8 @@ const apiPort = process.env.PORT || '8787';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    host: '0.0.0.0',
+    // This PC only: the proxy below would otherwise hand the API to the network.
+    host: '127.0.0.1',
     port: 5173,
     proxy: {
       '/api': `http://localhost:${apiPort}`,

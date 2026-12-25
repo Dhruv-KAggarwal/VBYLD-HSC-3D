@@ -5,56 +5,50 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
 <title>Skyforge setup</title>
 <style>
-  :root { color-scheme: dark; }
+  :root {
+    color-scheme: light dark;
+    --canvas: light-dark(#e9edf1, #0f1317); --panel: light-dark(#fff, #181d23); --line: light-dark(#d9dfe6, #2c343d);
+    --ink: light-dark(#131a21, #eef1f4); --soft: light-dark(#3c4854, #c5ced6); --muted: light-dark(#64707c, #93a0ac);
+    --accent: light-dark(#e8500f, #f2641f); --good: light-dark(#12805c, #4cc196); --danger: light-dark(#b3261e, #ff9b93);
+  }
   * { box-sizing: border-box; }
   body {
-    margin: 0; min-height: 100vh; display: grid; place-items: center;
-    background: #080b10; color: #d8e3ed;
-    font-family: ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
-    -webkit-font-smoothing: antialiased; user-select: none;
+    margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--canvas); color: var(--ink);
+    font: 15px/1.6 'Segoe UI', system-ui, sans-serif; user-select: none;
   }
-  .wrap { width: min(620px, 92vw); padding: 2rem 0; }
-  .kicker { font-family: ui-monospace, 'Cascadia Code', Menlo, monospace; font-size: .625rem; letter-spacing: .14em; text-transform: uppercase; color: #8ea3b8; }
-  h1 { font-size: 1.5rem; margin: .5rem 0 .75rem; letter-spacing: -.01em; }
-  p { color: #b6c6d6; line-height: 1.6; margin: 0 0 1rem; }
-  .panel { background: #0f151d; border: 1px solid #1d2836; border-radius: .75rem; padding: 1rem 1.25rem; }
-  .row { display: flex; align-items: center; gap: .75rem; padding: .6rem 0; border-bottom: 1px solid #1d2836; }
+  .wrap { width: min(600px, 92vw); padding: 2rem 0; }
+  .brand { display: flex; align-items: center; gap: .5rem; font-weight: 600; margin: 0 0 1.5rem; }
+  h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 .75rem; }
+  p { color: var(--soft); margin: 0 0 1.25rem; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .5rem 1.25rem; }
+  .row { display: flex; align-items: center; gap: .75rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
   .row:last-child { border-bottom: 0; }
-  .dot { width: 8px; height: 8px; border-radius: 999px; background: #2a3747; flex: none; }
-  .dot.active { background: #f5b445; }
-  .dot.done { background: #2fd39a; }
-  .dot.failed { background: #e5484d; }
-  .name { flex: 1; font-size: .875rem; }
-  .state { font-family: ui-monospace, Menlo, monospace; font-size: .6875rem; color: #8ea3b8; }
-  .bar { height: 3px; background: #141c26; border-radius: 999px; overflow: hidden; margin-top: .5rem; }
-  .bar > i { display: block; height: 100%; background: #2fd39a; width: 0; transition: width .2s; }
-  button {
-    font: inherit; font-weight: 500; cursor: pointer; margin-top: 1.25rem;
-    background: #2fd39a; color: #06231a; border: 0; border-radius: .5rem; padding: .7rem 1.4rem;
-  }
-  button:hover:not(:disabled) { background: #5ef2b0; }
-  button:disabled { opacity: .45; cursor: default; }
-  .muted { font-size: .8125rem; color: #8ea3b8; }
-  .error { border-color: rgba(229,72,77,.4); background: rgba(229,72,77,.06); margin-top: 1rem; }
+  .dot { width: 9px; height: 9px; border-radius: 999px; background: var(--line); flex: none; }
+  .dot.active { background: var(--accent); } .dot.done { background: var(--good); } .dot.failed { background: var(--danger); }
+  .name { flex: 1; }
+  .state, .muted { font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bar { height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; margin-top: 1rem; }
+  .bar > i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  button { font: inherit; font-weight: 600; cursor: pointer; margin: 1rem .5rem 0 0; background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 8px; padding: .55rem 1.2rem; }
+  button.quiet { background: transparent; color: var(--ink); border-color: var(--line); }
+  button:hover:not(:disabled) { filter: brightness(1.08); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .error { border-color: var(--danger); color: var(--danger); margin-top: 1rem; padding: .75rem 1.25rem; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <p class="kicker">◈ Skyforge · first run</p>
-  <h1>One-time setup</h1>
-  <p>
-    Skyforge reconstructs on your own machine, using three photogrammetry engines that
-    are too large to ship inside the installer. It will download them once, check each
-    against a published checksum, and keep them outside the app so future updates stay
-    small.
-  </p>
+  <p class="brand"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21.5 7.5v9L12 22l-9.5-5.5v-9z" fill="#e8500f"/><path d="M12 2 21.5 7.5 12 13 2.5 7.5z" fill="#fff" fill-opacity=".42"/><path d="M12 13v9l-9.5-5.5v-9z" fill="#000" fill-opacity=".2"/></svg>Skyforge</p>
+  <h1>One download, then you are ready</h1>
+  <p>Skyforge builds models on this PC with a few large programs. They are fetched once, checked, and kept when the app updates.</p>
 
   <div class="panel" id="list"></div>
   <div class="bar"><i id="bar"></i></div>
   <p class="muted" id="status" style="margin-top:.6rem">Ready to download.</p>
 
   <button id="go">Download and install</button>
-  <button id="skip" style="background:transparent;color:#b6c6d6;border:1px solid #2a3747">Skip for now</button>
+  <button id="skip" class="quiet">Skip for now</button>
 
   <div class="panel error" id="error" hidden></div>
 
@@ -72,9 +66,9 @@
 
   const ENGINES = [
     { id: 'ffmpeg',  name: 'FFmpeg',            note: 'reads the video' },
-    { id: 'colmap',  name: 'COLMAP 4.2 (CUDA)', note: 'solves the flight' },
+    { id: 'colmap',  name: 'COLMAP 4.2 (CUDA)', note: 'finds where the camera was' },
     { id: 'openmvs', name: 'OpenMVS 2.3.0',     note: 'builds the surface' },
-    { id: 'cudnn',   name: 'cuDNN 9 runtime',   note: 'optional — better features' },
+    { id: 'cudnn',   name: 'cuDNN 9 runtime',   note: 'optional, finds more detail' },
   ];
 
   const rows = new Map();
@@ -84,7 +78,7 @@
     row.innerHTML = '<span class="dot"></span>'
       + '<span class="name"></span>'
       + '<span class="state">waiting</span>';
-    row.querySelector('.name').textContent = engine.name + ' — ' + engine.note;
+    row.querySelector('.name').textContent = engine.name + ', ' + engine.note;
     list.appendChild(row);
     rows.set(engine.id, row);
   }
@@ -130,8 +124,7 @@
 
   (async () => {
     const info = await window.skyforge.paths();
-    where.textContent = 'Engines install to ' + info.enginesRoot
-      + ' · reconstructions are written to ' + info.runtimeRoot;
+    where.textContent = 'Programs go to ' + info.enginesRoot + '. Your models are kept in ' + info.runtimeRoot + '.';
   })();
 
   go.addEventListener('click', async () => {
@@ -151,7 +144,7 @@
         return;
       }
       status.textContent = failed.length
-        ? 'Installed. The optional engine was skipped; Skyforge will use SIFT features.'
+        ? 'Installed. The optional part was skipped, so models may come out less detailed.'
         : 'Everything installed.';
       go.textContent = 'Open Skyforge';
       go.disabled = false;

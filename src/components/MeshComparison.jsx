@@ -64,7 +64,7 @@ export function MeshComparison({ job, viewer, report }) {
           />
           {view.mode === 'slider' && (
             <label className="block text-xs">
-              <span className="flex justify-between text-mist-400"><span>Original</span><span>Repaired</span></span>
+              <span className="flex justify-between text-muted"><span>Original</span><span>Repaired</span></span>
               <input type="range" min="0.02" max="0.98" step="0.01" className="w-full" aria-label="Comparison slider position" value={view.split} onChange={(e) => change({ split: Number(e.target.value) })} />
             </label>
           )}

@@ -1,11 +1,14 @@
-# Skyforge — drone video to a measurable, inspectable 3D scene
+# Skyforge — video to a measurable, inspectable 3D scene
 
 Takes one drone video, or several videos of the same place, and produces a
 textured 3D mesh you can measure, a dense point cloud, and optionally a Gaussian
 splat you can fly down a street in. It can then repair the mesh, build lighter
 levels of detail and show how well each surface is supported by the footage.
 
-Everything runs locally. No cloud, no account, no upload.
+Reconstruction runs on your own PC. Three optional features use the network: the
+satellite comparison fetches map tiles, a build can be sent to a GPU PC you rent,
+and signing in (off until [accounts are set up](website/ACCOUNTS.md)) asks for
+your plan.
 
 ---
 
@@ -83,6 +86,15 @@ npm run setup:cudnn      # ~2 GB into engines/cudnn
 
 Without it the pipeline logs a warning and falls back to SIFT. It does not fail.
 
+### The models that pick out a subject
+
+```bash
+npm run setup:models     # 126 MB: outlines what you click, and estimates depth for AI gap filling
+npm run setup:ai         # optional, ~11 GB: estimates sides that were not filmed
+```
+
+The second one is the same add-on the app offers under **I only filmed one side**.
+
 ### Optional: Gaussian splatting
 
 ```bash
@@ -110,6 +122,40 @@ npm run dev          # Vite on 5173, proxying /api to 8787
 
 Then: drop a video, set the flight altitude, pick a profile, press
 **Reconstruct scene**.
+
+### What did you film?
+
+The first setting tells the pipeline what to do with the footage
+(`lib/capture.mjs`). On the command line: `--type=… --subject-height=<metres>`.
+
+| Type | Sky masking | Background | Scale from |
+|---|---|---|---|
+| Drone flight | on | kept | flight altitude |
+| Building / street | on | kept | entered building height |
+| Room / interior | off (pale walls look like sky) | kept | entered ceiling height |
+| Object / product | off | removed | entered object height |
+| Person | off | removed | entered height |
+
+Without a height, a non-drone model has the right shape but its measurements are
+marked approximate. The background is only removed when the camera really circled
+one subject; otherwise everything is kept and the log says so.
+
+**The camera has to move around something that keeps still.** A talking or walking
+person, or a fixed or panning camera, gives no parallax, and the run stops with
+advice rather than inventing a shape.
+
+**Filmed from one side only?** Click the person or object and switch on **I only
+filmed one side**. An AI model (TripoSG, MIT) estimates the whole shape from that
+one picture. The filmed side gets the photograph, the rest gets plausible colour,
+and the model is marked as an estimate. It is for looking at, not for measuring.
+
+### Building on a rented GPU
+
+Rent any Windows PC with an NVIDIA card, install Skyforge there, and choose
+**Rented GPU, This is the rented PC, Share this GPU**. Enter its address and key on
+your own PC. The line is encrypted with that key, the rented PC answers nothing
+except builds, and it deletes its copy when the model has come home. Open the
+shown port (8788) in the rented PC's firewall.
 
 ### Flight altitude matters
 
@@ -142,6 +188,7 @@ costs quadratically in the dense and texture stages.
 | Several videos into one model | *Footage → Multi-video* | `node reconstruct-cli.mjs a.mp4 b.mp4 c.mp4` |
 | Mesh repair | *After reconstruction*, or the **Repair** tab | `--repair`, or `--tool=repair --reuse=runtime/<job>` |
 | Levels of detail | *After reconstruction*, or **Optimize** | `--lod`, or `--tool=lod --reuse=…` |
+| Correct the size | **Before / after**, once lined up | `--tool=rescale --reuse=… --settings={"factor":1.2}` |
 | Confidence heatmap | *After reconstruction*, or **Confidence** | `--confidence`, or `--tool=confidence --reuse=…` |
 
 How each works, what it can and cannot claim, and every setting:
@@ -174,6 +221,14 @@ cameras. The slider steps along the flight, *Overview* frames the filmed area,
 and *Filmed area only* hides the thinly observed surroundings out to the horizon
 (display only; nothing is deleted).
 
+**Before / after.** The *Before / after* tab puts dated satellite pictures of the
+same place under and beside the model, with a draggable divider. Enter
+coordinates or paste a Google Maps address, then match two or more landmarks:
+the video has no GPS or compass, so that step supplies position, north and an
+independent check of the model's size. Dates are the day the photo was taken
+where the provider publishes it, and "published …" where it does not. See
+[imagery terms](RELEASING.md#satellite-imagery) before selling this.
+
 Display modes: *authored* uses the material as exported (unlit for a baked
 atlas, which is correct — the photo already contains the scene's lighting),
 *shaded* forces lit PBR so geometric relief is visible, *flat* forces unlit for
@@ -194,7 +249,8 @@ video
   └─ COLMAP sequential_matcher   LightGlue + loop closure
   └─ COLMAP global_mapper        global SfM (incremental fallback)
   └─ COLMAP image_undistorter    pinhole dense workspace
-  └─ OpenMVS DensifyPointCloud   CUDA depth maps + fusion
+  └─ OpenMVS DensifyPointCloud   CUDA depth maps + fusion, one short stretch of
+                                 flight at a time; the closest look at a place wins
   └─ OpenMVS ReconstructMesh     Delaunay tetrahedralisation + graph-cut
   └─ OpenMVS RefineMesh          photo-consistent vertex optimisation (Detailed)
   └─ OpenMVS TextureMesh         per-face texture atlas
@@ -214,13 +270,16 @@ These are properties of single-pass capture, not bugs:
 - **A single pass sees each surface from few angles.** Facades viewed edge-on
   and surfaces never seen at all are reconstructed from little or no evidence.
   Faces no camera saw are filled with neutral grey, not invented detail.
+- **Fill gaps with AI is a choice, and off by default.** Switch it on when you
+  start a model, or later in the **View** menu. It estimates surface where the
+  video shows something the reconstruction could not measure. The estimate is a
+  separate part of the model, marked as such: do not measure on it.
 - **To get real vertical geometry, fly oblique** (camera tilted 30–45° below
   horizontal) and ideally orbit each structure. A nadir or straight-forward
   pass caps how much of a wall any method can recover.
 - **No GPS means no absolute georeferencing.** Output is a local tangent plane
   in metres, scaled from your stated altitude.
-- **Moving vehicles and people** smear unless masking is enabled, and even then
-  may leave artefacts.
+- **Moving vehicles and people** can leave smears or ghosts. They are not removed.
 - **A Gaussian splat is not a measurement.** Use the mesh and cloud for
   distances; use the splat for looking.
 

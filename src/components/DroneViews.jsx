@@ -14,8 +14,8 @@ export function DroneViews({ viewer, views }) {
   };
 
   return (
-    <div className="absolute bottom-14 left-3 panel flex flex-wrap items-center gap-1.5 p-1.5 z-10 max-w-[calc(100%-11rem)]" aria-label="Drone camera views">
-      <button type="button" className="btn py-1 px-2 text-xs" onClick={() => go(index)} title="Look through the drone camera">Drone view</button>
+    <div className="panel float flex flex-wrap items-center gap-1.5 p-1.5 pointer-events-auto" aria-label="Drone camera views">
+      <button type="button" className="btn py-1 px-2 text-xs" onClick={() => go(index)} title="Look through the camera that filmed this">Camera view</button>
       <button type="button" className="btn py-1 px-2 text-xs" aria-label="Previous camera position" onClick={() => go(index - 1)}>‹</button>
       <input
         type="range" min="0" max={count - 1} value={index} className="w-32"

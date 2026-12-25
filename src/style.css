@@ -1,19 +1,47 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/archivo/standard.css';
 
 @theme {
-  --color-ink-950: #080b10;
-  --color-ink-900: #0b1016;
-  --color-ink-850: #0f151d;
-  --color-ink-800: #141c26;
-  --color-ink-700: #1d2836;
-  --color-ink-600: #2a3747;
-  --color-mist-400: #8ea3b8;
-  --color-mist-300: #b6c6d6;
-  --color-mist-200: #d8e3ed;
-  --color-jet-400: #5ef2b0;
-  --color-jet-500: #2fd39a;
-  --color-amber-ui: #f5b445;
-  --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Cascadia Code', Menlo, monospace;
+  --color-canvas: #e9edf1;
+  --color-panel: #ffffff;
+  --color-card: #f5f7f9;
+  --color-sunken: #e3e8ed;
+  --color-line: #d9dfe6;
+  --color-line-strong: #b9c3cd;
+  --color-ink: #131a21;
+  --color-ink-soft: #3c4854;
+  --color-muted: #64707c;
+  --color-accent: #e8500f;
+  --color-accent-ink: #b93c06;
+  --color-accent-soft: #fdeee6;
+  --color-good: #12805c;
+  --color-warn: #8a5a00;
+  --color-warn-soft: #fdf4df;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fdeceb;
+  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --font-mono: 'Cascadia Mono', Consolas, ui-monospace, Menlo, monospace;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-canvas: #0f1317;
+  --color-panel: #181d23;
+  --color-card: #20262d;
+  --color-sunken: #11161b;
+  --color-line: #2c343d;
+  --color-line-strong: #485460;
+  --color-ink: #eef1f4;
+  --color-ink-soft: #c5ced6;
+  --color-muted: #93a0ac;
+  --color-accent: #f2641f;
+  --color-accent-ink: #ff9563;
+  --color-accent-soft: #33211a;
+  --color-good: #4cc196;
+  --color-warn: #f0b849;
+  --color-warn-soft: #2d2514;
+  --color-danger: #ff9b93;
+  --color-danger-soft: #341c1b;
 }
 
 @layer base {
@@ -21,101 +49,125 @@
 
   body {
     margin: 0;
-    background: var(--color-ink-950);
-    color: var(--color-mist-200);
-    font-family: ui-sans-serif, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     overflow: hidden;
   }
 
-  /* Scrollbars that do not break the dark surface. */
-  *::-webkit-scrollbar { width: 10px; height: 10px; }
+  h1, h2, h3 { font-stretch: 108%; letter-spacing: -0.015em; text-wrap: balance; }
+
+  *::-webkit-scrollbar { width: 12px; height: 12px; }
   *::-webkit-scrollbar-track { background: transparent; }
   *::-webkit-scrollbar-thumb {
-    background: var(--color-ink-600);
+    background: var(--color-line-strong);
     border-radius: 999px;
-    border: 2px solid var(--color-ink-900);
+    border: 3px solid transparent;
+    background-clip: content-box;
   }
-  *::-webkit-scrollbar-thumb:hover { background: #3a4a5e; }
 
   canvas { display: block; }
+  input[type='range'], input[type='checkbox'], input[type='radio'] { accent-color: var(--color-accent); }
 
   :focus-visible {
-    outline: 2px solid var(--color-jet-400);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 }
 
 @layer components {
   .panel {
-    background: color-mix(in oklab, var(--color-ink-850) 92%, transparent);
-    border: 1px solid var(--color-ink-700);
-    border-radius: 0.75rem;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
   }
 
-  .kicker {
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--color-mist-400);
-  }
+  /* Floats over the 3D view, so it needs a shadow to separate from any model. */
+  .float { box-shadow: 0 1px 2px rgb(10 16 22 / 0.1), 0 8px 24px rgb(10 16 22 / 0.14); }
+
+  .kicker { font-size: 0.75rem; color: var(--color-muted); font-variant-numeric: tabular-nums; }
 
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    border-radius: 0.5rem;
-    padding: 0.5rem 0.875rem;
+    gap: 0.45rem;
+    border-radius: 7px;
+    padding: 0.5rem 0.85rem;
     font-size: 0.8125rem;
-    font-weight: 500;
-    border: 1px solid var(--color-ink-600);
-    color: var(--color-mist-200);
-    background: var(--color-ink-800);
+    font-weight: 550;
+    border: 1px solid var(--color-line-strong);
+    color: var(--color-ink);
+    background: var(--color-panel);
     cursor: pointer;
-    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    transition: background-color 120ms ease, border-color 120ms ease, transform 80ms ease;
   }
-  .btn:hover:not(:disabled) { background: var(--color-ink-700); border-color: #3a4a5e; }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn:hover:not(:disabled) { background: var(--color-card); border-color: var(--color-muted); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-  .btn-primary {
-    background: var(--color-jet-500);
-    border-color: var(--color-jet-500);
-    color: #04140e;
-    font-weight: 600;
+  .btn-primary { background: var(--color-accent); border-color: var(--color-accent); color: #fff; font-weight: 650; }
+  .btn-primary:hover:not(:disabled) { background: #cf4409; border-color: #cf4409; }
+  .btn-quiet { border-color: transparent; background: transparent; }
+  .btn-danger { border-color: color-mix(in oklab, var(--color-danger) 45%, transparent); color: var(--color-danger); background: var(--color-danger-soft); }
+  .btn-danger:hover:not(:disabled) { background: var(--color-danger-soft); border-color: var(--color-danger); }
+  .btn-toggle-on, .btn-toggle-on:hover:not(:disabled) {
+    background: var(--color-accent-soft);
+    border-color: var(--color-accent);
+    color: var(--color-accent-ink);
   }
-  .btn-primary:hover:not(:disabled) { background: var(--color-jet-400); border-color: var(--color-jet-400); }
 
-  .btn-danger { border-color: #7a3240; color: #ff9fae; background: #2a1319; }
-  .btn-danger:hover:not(:disabled) { background: #3a1a22; }
-
-  .btn-toggle-on {
-    background: color-mix(in oklab, var(--color-jet-500) 18%, var(--color-ink-800));
-    border-color: var(--color-jet-500);
-    color: var(--color-jet-400);
+  /* A labelled icon button in the viewer's tool rail. */
+  .tool {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    width: 60px;
+    padding: 8px 2px 6px;
+    border-radius: 8px;
+    font-size: 11px;
+    line-height: 1.1;
+    font-weight: 500;
+    color: var(--color-ink-soft);
+    cursor: pointer;
+    text-align: center;
   }
+  .tool:hover { background: var(--color-card); color: var(--color-ink); }
+  .tool[aria-pressed='true'], .tool[aria-expanded='true'] { background: var(--color-accent-soft); color: var(--color-accent-ink); }
 
   .field {
     width: 100%;
-    background: var(--color-ink-900);
-    border: 1px solid var(--color-ink-600);
-    border-radius: 0.5rem;
-    padding: 0.5rem 0.625rem;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line-strong);
+    border-radius: 7px;
+    padding: 0.5rem 0.65rem;
     font-size: 0.8125rem;
-    color: var(--color-mist-200);
-    font-family: var(--font-mono);
+    color: var(--color-ink);
   }
-  .field:focus { border-color: var(--color-jet-500); outline: none; }
+  .field:focus { border-color: var(--color-accent); outline: 2px solid color-mix(in oklab, var(--color-accent) 30%, transparent); outline-offset: 0; }
 
   .log-line { font-family: var(--font-mono); font-size: 0.6875rem; line-height: 1.5; }
 }
 
-/* The scene canvas must never letterbox or blur on a resize. */
 .scene-canvas { width: 100%; height: 100%; }
 
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+.rise { animation: rise 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+@keyframes sweep { to { transform: translateX(300%); } }
+.working { position: relative; overflow: hidden; }
+.working::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.5), transparent);
+  animation: sweep 1.8s linear infinite;
 }
-.live-dot { animation: pulse-dot 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::after { animation: none !important; transition: none !important; }
+}

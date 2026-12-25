@@ -358,9 +358,6 @@ try {
   Write-Step 'npm packages'
   Invoke-Checked 'npm ci' { npm.cmd ci --no-audit --no-fund }
 
-  Write-Step 'Python packages for sky masking'
-  Invoke-Checked 'pip install' { python -m pip install --no-cache-dir -r tools\python\requirements-mask.txt }
-
   Write-Step 'cuDNN 9 (about 2 GB)'
   if (Test-Path 'engines\cudnn\nvidia\cudnn\bin\cudnn64_9.dll') { Write-Host 'Already installed.' } else {
     Invoke-Checked 'npm run setup:cudnn' { npm.cmd run setup:cudnn }

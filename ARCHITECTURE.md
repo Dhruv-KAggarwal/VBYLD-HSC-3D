@@ -17,8 +17,8 @@ the engine's progress into a shared tracker and its full output into a log file.
  │ video  │
  └───┬────┘
      │   extract      FFmpeg            runtime/<id>/frames/frame_*.jpg
-     │   features     COLMAP            database.db (SIFT keypoints, on GPU)
-     │   match        COLMAP            database.db (sequential matches, on GPU)
+     │   features     COLMAP            database.db (ALIKED keypoints, or SIFT, on GPU)
+     │   match        COLMAP            database.db (LightGlue matches, on GPU)
      │   mapper       COLMAP            sparse/0 (camera poses — Structure-from-Motion)
      │   undistort    COLMAP            dense/ (undistorted images + pinhole sparse model)
      │
@@ -68,6 +68,8 @@ Both always build the gravity-aligned DSM in `export3d.mjs` from the dense cloud
 |---|---|
 | `reconstruct.mjs` | Orchestrator. Owns the stage list, the progress tracker, `run()` (the spawn/timeout/cancel/log helper), quality presets (`qualitySettings`, `mvsFor`), and the top-level `reconstruct(job)` flow with the OpenMVS-primary / COLMAP-fallback branch. |
 | `openmvs.mjs` | Drives the four OpenMVS tools (Interface → Densify → ReconstructMesh → RefineMesh → TextureMesh). Dependency-injected (`run`, `commands`) to avoid a circular import. Refinement failures degrade to a warning. |
+| `passes.mjs` | Measures depth in stretches of about 24 frames and merges them. OpenMVS fuses all frames at once, so coarse frames from far away swallow the detail of close ones; measured apart, the densest stretch keeps each surface. On 404 frames it was also faster (348 s against 546 s) and used less memory. |
+| `completion/`, `ai/` | The optional filled model: estimated walls and ground, and with AI switched on, surface from single-photograph depth. Walls that cameras look straight through are dropped. |
 | `glbtransform.mjs` | Re-orients the OpenMVS GLB (COLMAP frame → Y-up, metric scale) by injecting **one** parent-node transform matrix. The heavy BIN chunk is copied untouched; only the tiny JSON chunk is edited. |
 | `export3d.mjs` | Turns the dense cloud into the DSM products: densify → trim footprint → build terrain grid → bake orthophoto → write `terrain.glb`, `terrain.ply`, `pointcloud.ply`, `orthomosaic.png`, `metadata.json`. Returns the gravity rotation + scale so the GLB can be aligned the same way. |
 | `colmap.mjs` | Reads COLMAP's binary/text models: camera poses (`images.bin`), intrinsics (`cameras.bin`), and derives gravity-up from the solved cameras. |
@@ -77,6 +79,11 @@ Both always build the gravity-aligned DSM in `export3d.mjs` from the dense cloud
 | `ply.mjs` / `glb.mjs` / `png.mjs` | Binary writers/readers for each output format. |
 | `hardware.mjs` | Classifies the machine (tier `cpu`/`low`/`mid`/`high`) from a telemetry sample and caps dense resolution, thread count and GPU cache accordingly. |
 | `telemetry.mjs` | Best-effort live CPU/RAM/GPU sampling (`nvidia-smi`), cached and failure-backed-off so it can never take the API down. |
+| `segment.mjs`, `subject.mjs`, `outline.mjs` | The picked subject: SAM 2.1 outlines the clicked thing in every frame, so only that is built. |
+| `ai/` | One-sided footage: `setup.mjs` installs the add-on, `complete.mjs` runs instead of `reconstruct()`, `paint.mjs` finds the photographed side and colours the rest. The network itself runs in `tools/python/complete_ai.py`. |
+| `remote/` | Rented GPU: `link.mjs` is the encrypted line (TLS with a shared key), `share.mjs` the lending side with its list of allowed routes, `run.mjs` sends a job, follows it and fetches the result. |
+| `account.mjs` | Sign-in with a device code, and the signed licence that is checked without internet. Off while `account.config.json` is empty. |
+| `guard.mjs` | Which web origins and hosts may talk to the local server. |
 | `logger.mjs` | The structured logger: timestamped, levelled terminal output + append-only log files. Every stage boundary, warning and error flows through it. |
 
 ---

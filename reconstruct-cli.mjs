@@ -10,6 +10,9 @@ import { normalizeVideoSettings, videoId, writeInputs } from './lib/multivideo/m
 import { normalizeEnhance } from './lib/api.mjs';
 import { OPERATIONS, runOperation } from './lib/enhance/index.mjs';
 import { projectPath } from './lib/paths.mjs';
+import { unthrottle } from './lib/unthrottle.mjs';
+
+unthrottle(process.pid);
 
 const args = process.argv.slice(2);
 const option = (name) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -29,6 +32,8 @@ const tool = option('tool');
 if (!inputs.length && !reuse) {
   console.error('Usage: node reconstruct-cli.mjs <video.mp4> [more videos…] [--fast|--balanced|--detailed]');
   console.error('         [--frames=64] [--threads=8] [--altitude=82] [--repair] [--confidence] [--lod] [--fill]');
+  console.error('         [--type=drone|building|indoor|object|person] [--subject-height=<metres>]');
+  console.error('         [--pick=<x>,<y>[@seconds]]  keep only the thing at that spot; x and y run from 0 to 1');
   console.error('   or: node reconstruct-cli.mjs --reuse=runtime/<job-id> [--view|--full] [--altitude=82]');
   console.error(`   or: node reconstruct-cli.mjs --tool=${OPERATIONS.join('|')} --reuse=runtime/<job-id> [--settings=<json>]`);
   process.exit(1);
@@ -67,6 +72,12 @@ for (const input of inputs) {
   }
 }
 
+/** `0.4,0.5` or `0.4,0.5@2.5`: where in the picture, and at which second. */
+function pickFrom(text) {
+  const match = /^([\d.]+),([\d.]+)(?:@([\d.]+))?$/.exec(text || '');
+  return match ? { points: [[Number(match[1]), Number(match[2]), 1]], time: Number(match[3] || 0) } : null;
+}
+
 const id = randomUUID();
 // Same runtime root the server uses, so a CLI run and an API run land in the
 // same place and neither depends on the shell's working directory.
@@ -83,6 +94,8 @@ const job = {
   frames,
   threads,
   altitude,
+  capture: { type: option('type'), subjectHeight: option('subject-height') },
+  pick: pickFrom(option('pick')),
   enhance: normalizeEnhance({
     analysis: args.includes('--repair') || args.includes('--analyze'),
     repair: args.includes('--repair'),

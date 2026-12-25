@@ -18,12 +18,14 @@
  *    away someone's reconstructions.
  */
 
-const { app, BrowserWindow, shell, ipcMain, dialog, utilityProcess } = require('electron');
+const { app, BrowserWindow, Menu, nativeTheme, session, shell, ipcMain, dialog, utilityProcess } = require('electron');
 const { createServer } = require('node:net');
 const { installEngines } = require('./installer.cjs');
-const { existsSync, mkdirSync } = require('node:fs');
+const { changedFiles } = require('./integrity.cjs');
+const { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { execFileSync } = require('node:child_process');
-const { join } = require('node:path');
+const { homedir } = require('node:os');
+const { dirname, join } = require('node:path');
 
 const isPackaged = app.isPackaged;
 // In a packaged build the app's own files are unpacked beside the asar so the
@@ -49,8 +51,17 @@ const userRoot = join(
   process.env.LOCALAPPDATA || app.getPath('userData'),
   'Skyforge',
 );
-const enginesRoot = join(userRoot, 'engines');
-const runtimeRoot = join(userRoot, 'runtime');
+
+// Portable layout: an `engines` folder sitting next to Skyforge.exe means the
+// engines were shipped with the app, so nothing is downloaded and the projects
+// stay in that same folder. The NSIS install never has one and keeps using
+// LocalAppData, which survives updates and reinstalls -- so the first-run
+// download happens once per machine, not once per version.
+const portableRoot = isPackaged && existsSync(join(dirname(process.execPath), 'engines'))
+  ? dirname(process.execPath)
+  : null;
+const enginesRoot = join(portableRoot || userRoot, 'engines');
+const runtimeRoot = portableRoot ? join(portableRoot, 'projects') : join(userRoot, 'runtime');
 
 let serverProcess = null;
 let window = null;
@@ -75,10 +86,43 @@ function enginesInstalled() {
     .every((relative) => existsSync(join(enginesRoot, ...relative.split('/'))));
 }
 
+/**
+ * Put any bundled COLMAP models where COLMAP looks for them.
+ *
+ * COLMAP fetches its ALIKED, LightGlue and vocabulary-tree files on first use
+ * into ~/.cache/colmap, named <sha256>-<file>. A portable build carries them in
+ * engines/models so the first reconstruction needs no network at all. Copied
+ * through a temporary name because COLMAP trusts whatever it finds there.
+ */
+function seedModelCache() {
+  const bundled = join(enginesRoot, 'models');
+  if (!existsSync(bundled)) return;
+  const cache = join(homedir(), '.cache', 'colmap');
+  try {
+    mkdirSync(cache, { recursive: true });
+    for (const name of readdirSync(bundled)) {
+      // Other models live in the same folder; COLMAP's start with their hash.
+      if (!/^[0-9a-f]{64}-/.test(name)) continue;
+      const target = join(cache, name);
+      if (existsSync(target)) continue;
+      copyFileSync(join(bundled, name), `${target}.tmp`);
+      renameSync(`${target}.tmp`, target);
+    }
+  } catch (error) {
+    // Not fatal: COLMAP downloads whatever is missing.
+    console.error(`could not seed the COLMAP model cache: ${error.message}`);
+  }
+}
+
 async function startServer() {
+  if (isPackaged) {
+    const changed = changedFiles(appRoot, require('./integrity.json'));
+    if (changed.length) throw new Error(`Some of Skyforge's files are damaged or were changed (${changed[0]}). Install Skyforge again; your models are kept.`);
+  }
   serverPort = await freePort();
   mkdirSync(runtimeRoot, { recursive: true });
   mkdirSync(enginesRoot, { recursive: true });
+  seedModelCache();
 
   serverProcess = utilityProcess.fork(join(appRoot, 'server.mjs'), [], {
     cwd: appRoot,
@@ -122,20 +166,38 @@ async function waitForServer(url, timeoutMs = 30000) {
   }
 }
 
+/** The two pages this app shows: its local service, and the setup screen. */
+function isOwnPage(url) {
+  try {
+    const { protocol, origin, pathname } = new URL(url);
+    if (protocol === 'file:') return pathname.endsWith('/desktop/setup/setup.html');
+    return origin === `http://127.0.0.1:${serverPort}`;
+  } catch { return false; }
+}
+
+/** Like ipcMain.handle, but deaf to any page that is not ours. */
+function handle(channel, action) {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!isOwnPage(event.senderFrame?.url || '')) throw new Error('Not allowed.');
+    return action(event, ...args);
+  });
+}
+
 function createWindow() {
   window = new BrowserWindow({
     width: 1440,
     height: 900,
     minWidth: 1024,
     minHeight: 680,
-    backgroundColor: '#080b10',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1317' : '#e9edf1',
     show: false,
     title: 'Skyforge',
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
+      devTools: !isPackaged,
     },
   });
 
@@ -143,15 +205,35 @@ function createWindow() {
   window.setMenuBarVisibility(false);
 
   // Anything that is not this app opens in the real browser, never in here.
+  // Web links only: openExternal would also run file: and other handlers.
+  const openOutside = (url) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); };
   window.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    openOutside(url);
     return { action: 'deny' };
+  });
+  window.webContents.on('will-navigate', (event, url) => {
+    if (isOwnPage(url)) return;
+    event.preventDefault();
+    openOutside(url);
   });
 
   return window;
 }
 
+// One instance only. A second one would start a second server and let two
+// reconstructions fight over the same 8 GB of video memory.
+if (!app.requestSingleInstanceLock()) app.exit(0);
+app.on('second-instance', () => {
+  if (!window || window.isDestroyed()) return;
+  if (window.isMinimized()) window.restore();
+  window.focus();
+});
+
 app.whenReady().then(async () => {
+  // The default menu carries reload and developer-tool shortcuts.
+  if (isPackaged) Menu.setApplicationMenu(null);
+  // No camera, microphone, location or notifications: nothing here uses them.
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, decide) => decide(permission === 'fullscreen' || permission === 'pointerLock'));
   try {
     await startServer();
   } catch (error) {
@@ -169,7 +251,7 @@ app.whenReady().then(async () => {
   }
 });
 
-ipcMain.handle('skyforge:paths', () => ({
+handle('skyforge:paths', () => ({
   enginesRoot,
   runtimeRoot,
   port: serverPort,
@@ -177,7 +259,7 @@ ipcMain.handle('skyforge:paths', () => ({
   version: app.getVersion(),
 }));
 
-ipcMain.handle('skyforge:open-console', () => {
+handle('skyforge:open-console', () => {
   if (window && !window.isDestroyed()) window.loadURL(`http://127.0.0.1:${serverPort}/`);
 });
 
@@ -189,7 +271,7 @@ ipcMain.handle('skyforge:open-console', () => {
  * like a bad mirror rather than a double click.
  */
 let installing = null;
-ipcMain.handle('skyforge:install', async (event) => {
+handle('skyforge:install', async (event) => {
   if (installing) return installing;
   const manifest = require('./engines.manifest.json');
   installing = installEngines({
@@ -203,7 +285,7 @@ ipcMain.handle('skyforge:install', async (event) => {
   return installing;
 });
 
-ipcMain.handle('skyforge:reveal', (_event, target) => {
+handle('skyforge:reveal', (_event, target) => {
   const folder = target === 'engines' ? enginesRoot : runtimeRoot;
   shell.openPath(folder);
 });

@@ -59,7 +59,7 @@ export function TurntablePlayer({ jobId, hasVideo, onNotify, className = '' }) {
   if (!jobId) {
     return (
       <Shell className={className}>
-        <p className="text-sm text-mist-400">Reconstruct a scene to get a turntable.</p>
+        <p className="text-sm text-muted">Reconstruct a scene to get a turntable.</p>
       </Shell>
     );
   }
@@ -76,9 +76,9 @@ export function TurntablePlayer({ jobId, hasVideo, onNotify, className = '' }) {
     return (
       <Shell className={className}>
         <div className="text-center">
-          <div className="text-3xl text-jet-400 animate-pulse">◈</div>
+          <div className="text-3xl text-accent-ink animate-pulse">◈</div>
           <p className="kicker mt-3">Rendering the turntable</p>
-          <p className="text-xs text-mist-400 mt-1 max-w-xs">
+          <p className="text-xs text-muted mt-1 max-w-xs">
             Rasterising the mesh frame by frame on the CPU. This takes under a minute for a
             typical model; the page can be left alone.
           </p>
@@ -91,13 +91,13 @@ export function TurntablePlayer({ jobId, hasVideo, onNotify, className = '' }) {
     return (
       <Shell className={className}>
         <div className="text-center max-w-sm">
-          <div className="text-3xl text-ink-600 mb-2">▦</div>
+          <div className="text-3xl text-line-strong mb-2">▦</div>
           <p className="text-sm">No turntable for this reconstruction.</p>
-          <p className="kicker normal-case tracking-normal mt-1 text-mist-400">
+          <p className="kicker normal-case tracking-normal mt-1 text-muted">
             Jobs run before this feature existed do not have one. Rendering it does not touch
             the model.
           </p>
-          {error && <p className="text-xs text-red-300 mt-2">{error}</p>}
+          {error && <p className="text-xs text-danger mt-2">{error}</p>}
           <button className="btn btn-primary mt-3" onClick={render}>Generate turntable</button>
         </div>
       </Shell>
@@ -105,7 +105,7 @@ export function TurntablePlayer({ jobId, hasVideo, onNotify, className = '' }) {
   }
 
   return (
-    <div className={`relative h-full w-full bg-ink-950 ${className}`}>
+    <div className={`relative h-full w-full bg-canvas ${className}`}>
       <video
         key={token}
         src={fileUrlFresh(jobId, 'video', token)}
@@ -141,7 +141,7 @@ export function TurntablePlayer({ jobId, hasVideo, onNotify, className = '' }) {
 
 function Shell({ children, className = '' }) {
   return (
-    <div className={`h-full w-full grid place-items-center bg-ink-950 p-6 ${className}`}>
+    <div className={`h-full w-full grid place-items-center bg-canvas p-6 ${className}`}>
       {children}
     </div>
   );

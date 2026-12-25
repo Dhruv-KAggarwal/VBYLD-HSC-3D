@@ -23,6 +23,7 @@ export class ComparisonController {
 
   async enable({ originalUrl, repairedUrl, removedUrl, provenance }) {
     this.disable();
+    this.viewer.satellite.disable();
     const generation = ++this.generation;
     const load = (url) => this.viewer.loadModelData(url);
     const [original, repaired] = await Promise.all([load(originalUrl), load(repairedUrl)]);

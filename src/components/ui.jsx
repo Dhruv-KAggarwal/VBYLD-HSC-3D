@@ -33,11 +33,11 @@ export function Toggle({ checked, onChange, label, note, disabled }) {
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 accent-[var(--color-jet-500)] w-4 h-4 shrink-0"
+        className="mt-0.5 accent-[var(--color-accent)] w-4 h-4 shrink-0"
       />
       <span className="min-w-0">
         <span className="block text-xs">{label}</span>
-        {note && <span className="kicker normal-case tracking-normal block mt-0.5 text-mist-400">{note}</span>}
+        {note && <span className="kicker normal-case tracking-normal block mt-0.5 text-muted">{note}</span>}
       </span>
     </label>
   );
@@ -77,7 +77,7 @@ export function Collapsible({ title, children, open: initially = false }) {
     <div className="panel">
       <button type="button" className="w-full flex justify-between items-center px-3 py-2 text-xs cursor-pointer" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span>{title}</span>
-        <span aria-hidden="true" className="text-mist-400">{open ? '−' : '+'}</span>
+        <span aria-hidden="true" className="text-muted">{open ? '−' : '+'}</span>
       </button>
       {open && <div className="px-3 pb-3 space-y-2.5">{children}</div>}
     </div>
@@ -86,10 +86,10 @@ export function Collapsible({ title, children, open: initially = false }) {
 
 export function Stats({ rows }) {
   return (
-    <dl className="text-xs divide-y divide-ink-700">
+    <dl className="text-xs divide-y divide-line">
       {rows.filter(Boolean).map(([label, value]) => (
         <div key={label} className="flex justify-between gap-3 py-1">
-          <dt className="text-mist-400">{label}</dt>
+          <dt className="text-muted">{label}</dt>
           <dd className="font-mono text-right break-words min-w-0">{value}</dd>
         </div>
       ))}
@@ -99,9 +99,9 @@ export function Stats({ rows }) {
 
 export function Notice({ kind = 'info', children }) {
   const styles = {
-    info: 'text-mist-300',
-    warn: 'border-amber-900/50 bg-amber-950/20 text-amber-ui',
-    error: 'border-red-900/60 bg-red-950/30 text-red-200',
+    info: 'text-ink-soft',
+    warn: 'border-warn/40 bg-warn-soft text-warn',
+    error: 'border-danger/40 bg-danger-soft text-danger',
   };
   return <div className={`panel px-3 py-2 text-xs ${styles[kind]}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</div>;
 }
@@ -115,10 +115,10 @@ export function TaskProgress({ task, onCancel }) {
     <div className="panel px-3 py-2 space-y-1.5" role="status">
       <div className="flex justify-between text-xs">
         <span>{task.operation}: {task.message}</span>
-        <span className="font-mono text-jet-400">{Math.round(task.progress)}%</span>
+        <span className="font-mono text-accent-ink">{Math.round(task.progress)}%</span>
       </div>
-      <div className="h-1 rounded-full bg-ink-800 overflow-hidden">
-        <div className="h-full bg-jet-500" style={{ width: `${task.progress}%` }} />
+      <div className="h-1 rounded-full bg-sunken overflow-hidden">
+        <div className="h-full bg-accent" style={{ width: `${task.progress}%` }} />
       </div>
       <button type="button" className="btn btn-danger py-0.5 px-2 text-[11px]" onClick={onCancel}>Cancel</button>
     </div>

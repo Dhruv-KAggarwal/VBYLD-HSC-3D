@@ -11,8 +11,8 @@ function Bars({ rows, label }) {
     <ul aria-label={label} className="space-y-0.5">
       {rows.map((row) => (
         <li key={row.name} className="grid grid-cols-[56px_1fr_44px] items-center gap-2 text-[11px] font-mono">
-          <span className="text-mist-400">{row.name}</span>
-          <span className="h-2 rounded-sm bg-ink-800 overflow-hidden"><span className="block h-full bg-jet-500" style={{ width: `${(row.value / peak) * 100}%` }} /></span>
+          <span className="text-muted">{row.name}</span>
+          <span className="h-2 rounded-sm bg-sunken overflow-hidden"><span className="block h-full bg-accent" style={{ width: `${(row.value / peak) * 100}%` }} /></span>
           <span className="text-right">{row.value}%</span>
         </li>
       ))}
@@ -64,7 +64,7 @@ export function ReconstructionQuality({ job, report, regions, onFocus }) {
       <Collapsible title="Evidence sources">
         {report.metrics.map((metric) => (
           <div key={metric.key} className="text-xs">
-            <div className="flex justify-between"><span>{metric.label} ({Math.round(metric.weight * 100)}%)</span><span className={metric.status === 'unavailable' ? 'text-amber-ui' : 'text-jet-400'}>{metric.status}</span></div>
+            <div className="flex justify-between"><span>{metric.label} ({Math.round(metric.weight * 100)}%)</span><span className={metric.status === 'unavailable' ? 'text-warn' : 'text-accent-ink'}>{metric.status}</span></div>
             <div className="kicker normal-case tracking-normal">{metric.source}</div>
           </div>
         ))}
@@ -72,13 +72,13 @@ export function ReconstructionQuality({ job, report, regions, onFocus }) {
 
       {regions && (
         <Collapsible title={`Low-confidence regions (${regions.totalRegions})`} open>
-          {regions.regions.length === 0 && <p className="text-xs text-mist-400">No region is large enough to list.</p>}
+          {regions.regions.length === 0 && <p className="text-xs text-muted">No region is large enough to list.</p>}
           <ul className="space-y-1 max-h-72 overflow-y-auto">
             {regions.regions.map((region) => (
               <li key={region.id}>
                 <button
                   type="button"
-                  className={`panel w-full text-left px-2 py-1.5 cursor-pointer text-xs ${selected === region.id ? 'border-jet-500' : ''}`}
+                  className={`panel w-full text-left px-2 py-1.5 cursor-pointer text-xs ${selected === region.id ? 'border-accent' : ''}`}
                   aria-expanded={selected === region.id}
                   onClick={() => { setSelected(region.id); onFocus(region); }}
                 >
@@ -96,9 +96,9 @@ export function ReconstructionQuality({ job, report, regions, onFocus }) {
                       Provenance: {region.provenancePercent.map((p, i) => (p ? `${PROVENANCE_LABELS[i]} ${p}%` : null)).filter(Boolean).join(', ')}
                       {region.supportingVideos.length ? ` · videos ${region.supportingVideos.join(', ')}` : ''}
                     </p>
-                    {region.causes.map((c) => <p key={c.key} className="text-amber-ui">{c.label} ({Math.round(c.areaShare * 100)}%)</p>)}
+                    {region.causes.map((c) => <p key={c.key} className="text-warn">{c.label} ({Math.round(c.areaShare * 100)}%)</p>)}
                     {region.recommendations.map((r) => <p key={r}>→ {r}</p>)}
-                    {!region.causes.length && <p className="text-mist-400">No single cause covers enough of this region to recommend an action.</p>}
+                    {!region.causes.length && <p className="text-muted">No single cause covers enough of this region to recommend an action.</p>}
                   </div>
                 )}
               </li>

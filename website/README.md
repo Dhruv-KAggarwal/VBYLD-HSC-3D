@@ -1,31 +1,11 @@
-# Skyforge download site
+# Skyforge website
 
-Static marketing and download page, deployed as its own Vercel project.
+Run `npm install` once, then `node build.mjs` writes the finished site to `public/`.
 
-## Deploying
+Accounts and payments: [ACCOUNTS.md](ACCOUNTS.md). `npm test` checks them.
 
-In Vercel, create a project from this repository and set **Root Directory** to
-`website`. There is no build step — it is plain HTML and the Tailwind Play CDN.
-
-## Where the installer lives
-
-**Not here.** Vercel's static hosting is not meant for a 150 MB binary and a
-redeploy would re-upload it every time. The installer is published as a GitHub
-Release asset, and `/download/latest` in `vercel.json` redirects to it, so the
-public URL survives every version bump.
-
-`vercel.json` points at
-`github.com/Dhruv-KAggarwal/VBYLD-HSC-3D/releases/latest/download/Skyforge-Setup.exe`,
-which is this working copy's `origin`. GitHub resolves `/releases/latest/download/<name>`
-only on an exact filename, so `electron-builder.yml` deliberately builds a
-**versionless** `Skyforge-Setup.exe` -- the version lives in the release tag and in
-the EXE's own metadata. Attach that exact filename to every release or the
-download button 404s.
-
-## Claims on this page
-
-Every figure here is measured on the reference machine (RTX 4060 Laptop 8 GB,
-i7-14700HX, 16 GB RAM) and is traceable to a report in `runtime/<job>/products/`.
-Do not add a performance claim that is not. In particular, no "N second"
-reconstruction claim belongs here until it is measured end to end -- see
-`tools/bench-keyframes.mjs` and `tools/python/da3_compare.py`.
+- `src/pages/` holds the pages, `src/facts.mjs` every price and measured number.
+- `static/` is copied as it is. `static/scene.js` draws the 3D campus on the home page.
+- `tools/make-scene.mjs` packs a project's light model for that scene; `tools/make-pick.mjs` draws the one-click outline.
+- Set `SITE_URL` to the real address so search engines get the right links. On Vercel the production address is used if it is not set.
+- `/download/latest` leads to the newest GitHub release and works once `Skyforge-Setup.exe` is attached to one.

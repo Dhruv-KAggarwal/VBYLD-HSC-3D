@@ -188,9 +188,9 @@ export function MeshRepairPanel({
                       type="checkbox" checked={code === 0 || visible} disabled={code === 0}
                       onChange={() => onOverlay({ hiddenProvenance: visible ? [...overlay.hiddenProvenance, code] : overlay.hiddenProvenance.filter((c) => c !== code) })}
                     />
-                    <span className="w-3 h-3 rounded-sm border border-ink-600" style={{ background: code ? PROVENANCE_COLORS[code] : 'transparent' }} />
+                    <span className="w-3 h-3 rounded-sm border border-line-strong" style={{ background: code ? PROVENANCE_COLORS[code] : 'transparent' }} />
                     <span className="flex-1">{label}</span>
-                    <span className="font-mono text-mist-400">{share ? `${share.areaPercent}%` : ''}</span>
+                    <span className="font-mono text-muted">{share ? `${share.areaPercent}%` : ''}</span>
                   </label>
                 );
               })}
@@ -219,7 +219,7 @@ export function MeshRepairPanel({
               report.textures && ['Textures intact', report.textures.valid ? 'Yes' : 'No'],
             ]}
           />
-          {report.warnings.map((w) => <p key={w} className="text-xs text-amber-ui mt-1">{w}</p>)}
+          {report.warnings.map((w) => <p key={w} className="text-xs text-warn mt-1">{w}</p>)}
           <div className="flex flex-wrap gap-1 mt-2">
             <a className="btn py-0.5 px-2 text-[11px]" href={fileUrl(job.id, 'repaired')} download="model-repaired.glb">Repaired GLB</a>
             <a className="btn py-0.5 px-2 text-[11px]" href={fileUrl(job.id, 'repair-report')} download="repair-report.json">Report JSON</a>
@@ -231,15 +231,15 @@ export function MeshRepairPanel({
         <Collapsible title="Mesh quality analysis" open={Boolean(quality)}>
           <table className="w-full text-xs">
             <thead>
-              <tr className="text-mist-400 text-left">
+              <tr className="text-muted text-left">
                 <th className="font-normal">Measure</th><th className="font-normal text-right">Original</th>
                 {shown.repaired && <th className="font-normal text-right">Repaired</th>}
               </tr>
             </thead>
             <tbody className="font-mono">
               {QUALITY_ROWS.map(([key, label]) => (
-                <tr key={key} className="border-t border-ink-700">
-                  <th scope="row" className="font-sans font-normal text-left text-mist-400">{label}</th>
+                <tr key={key} className="border-t border-line">
+                  <th scope="row" className="font-sans font-normal text-left text-muted">{label}</th>
                   <td className="text-right">{show(shown.original[key])}</td>
                   {shown.repaired && <td className="text-right">{show(shown.repaired[key])}</td>}
                 </tr>
@@ -250,8 +250,8 @@ export function MeshRepairPanel({
                 ['Median normal deviation (°)', (q) => q.surfaceNoise?.medianDegrees],
                 ['Unsupported area (%)', (q) => q.unsupported?.unsupportedAreaPercent],
               ].map(([label, read]) => (
-                <tr key={label} className="border-t border-ink-700">
-                  <th scope="row" className="font-sans font-normal text-left text-mist-400">{label}</th>
+                <tr key={label} className="border-t border-line">
+                  <th scope="row" className="font-sans font-normal text-left text-muted">{label}</th>
                   <td className="text-right">{show(read(shown.original))}</td>
                   {shown.repaired && <td className="text-right">{show(read(shown.repaired))}</td>}
                 </tr>

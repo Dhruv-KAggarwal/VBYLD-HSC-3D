@@ -19,8 +19,9 @@ Everything needed to turn this repository into a download a stranger can run.
       checkpoint and have changed before. Nothing CC BY-NC may reach the
       installer: that rules out DA3-LARGE/GIANT/NESTED, VGGT-1B's default
       weights and π³. Re-verify against each model card, not a summary.
-- [ ] `npm run selftest` — 27/29 is the expected baseline; the two failures are
-      the documented frame-sampling ones. Anything else is a regression.
+- [ ] `npm run setup:models` has been run, so the subject picker and the AI gap
+      filling are in the build.
+- [ ] `npm run selftest` passes completely.
 - [ ] Bump `version` in `package.json`.
 
 ## 2. Build
@@ -29,13 +30,28 @@ Everything needed to turn this repository into a download a stranger can run.
 npm run dist
 ```
 
-`predist` draws the icon, builds the frontend and assembles the demo sample.
-The output is `release/Skyforge-Setup.exe` (~153 MB).
+`predist` draws the icon, builds the frontend, assembles the demo sample and
+writes `desktop/integrity.json`, a list of checksums. The installed app refuses to
+start if its service files no longer match, so never edit files inside a build:
+change the source and build again. This stops casual tampering with the licence
+check, not a determined attacker.
+The output is `release/Skyforge-Setup.exe` (~243 MB).
 
 The filename is **deliberately versionless**. GitHub resolves
 `/releases/latest/download/<name>` only on an exact filename, and the website's
 download button depends on that permalink. The version lives in the release tag
 and in the EXE's own metadata.
+
+### A folder to test with
+
+```
+npm run portable
+```
+
+writes `Skyforge-Test/`: the same app with the engines beside `Skyforge.exe`, so
+nothing is downloaded. It is for testing on your own machines. Do not hand it to
+customers as it is: unlike the installer it redistributes the engines, and
+OpenMVS is AGPL-3.0.
 
 ## 3. Publish the release
 
@@ -58,7 +74,9 @@ curl -sIL https://github.com/Dhruv-KAggarwal/VBYLD-HSC-3D/releases/latest/downlo
 ## 4. Deploy the website
 
 In Vercel, create a project from this repository with **Root Directory** set to
-`website`. There is no build step. Redeploys do not touch the installer, which
+`website`. `vercel.json`
+runs the build. Accounts and payments: [website/ACCOUNTS.md](website/ACCOUNTS.md).
+Redeploys do not touch the installer, which
 lives on GitHub Releases.
 
 Then click the download button on the live site. That one click is the whole
@@ -68,6 +86,14 @@ to know all three agree.
 ---
 
 ## Still outstanding before you charge money
+
+**Two engine parts are not licensed for commercial use.** The solver inside
+OpenMVS's mesh step is research-only, and COLMAP's SIFT fallback is
+non-profit-only. [THIRD-PARTY.md](THIRD-PARTY.md) has the details and the way out.
+
+**The licence check is built but off.** Until accounts are set up and `required` is
+`true` in `lib/account.config.json`, anyone with the installer can use everything.
+[website/ACCOUNTS.md](website/ACCOUNTS.md) has the steps.
 
 These are known gaps, written down so they are not discovered by a customer.
 
@@ -100,6 +126,21 @@ arrangement, and each runs as a separate process invoked over its CLI. Ship the
 licence texts and attribution anyway. Have counsel confirm before you take
 money — the licence findings in this repository are read from source, but they
 are not legal advice.
+
+### Satellite imagery
+
+The before/after view can show Esri World Imagery Wayback, the 2016 Sentinel-2
+mosaic by EOX, or a tile service the customer has licensed.
+
+- **Sentinel-2 cloudless 2016** is CC BY 4.0: commercial use is fine with the
+  attribution the app already shows. It is coarse (10 m). Later years are
+  non-commercial, so do not switch to them.
+- **Esri Wayback** is the sharp, dated source. Its terms allow viewing with
+  attribution and forbid bulk download and redistribution; the app shows tiles
+  and never saves them. Whether a *paid* app may use it without an ArcGIS
+  subscription is not something this repository can settle. Get Esri's answer, or
+  a subscription, before charging money. To ship without it, remove the
+  `findDates` call in `src/components/SatellitePanel.jsx`.
 
 ## Store notes
 

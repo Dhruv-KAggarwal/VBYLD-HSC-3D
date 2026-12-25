@@ -25,7 +25,7 @@ function LodSettings({ value, onChange, support, disabled }) {
   return (
     <div className="space-y-2.5">
       <table className="w-full text-xs">
-        <thead><tr className="text-mist-400 text-left"><th className="font-normal">Level</th><th className="font-normal">Keep %</th><th className="font-normal">Texture px</th></tr></thead>
+        <thead><tr className="text-muted text-left"><th className="font-normal">Level</th><th className="font-normal">Keep %</th><th className="font-normal">Texture px</th></tr></thead>
         <tbody>
           {value.levels.map((l) => (
             <tr key={l.level}>
@@ -105,10 +105,10 @@ export function LODControl({ job, viewer, artifacts, lod, busy, onRun }) {
         <div className="panel p-3 space-y-2">
           <p className="kicker">Compare levels (click to inspect)</p>
           <table className="w-full text-xs">
-            <thead><tr className="text-mist-400"><th className="font-normal text-left">Level</th><th className="font-normal text-right">Triangles</th><th className="font-normal text-right">Size</th><th className="font-normal text-right">Error m</th></tr></thead>
+            <thead><tr className="text-muted"><th className="font-normal text-left">Level</th><th className="font-normal text-right">Triangles</th><th className="font-normal text-right">Size</th><th className="font-normal text-right">Error m</th></tr></thead>
             <tbody className="font-mono">
               {manifest.levels.map((l) => (
-                <tr key={l.level} className={`border-t border-ink-700 ${lod?.current === l.level ? 'text-jet-400' : ''}`}>
+                <tr key={l.level} className={`border-t border-line ${lod?.current === l.level ? 'text-accent-ink' : ''}`}>
                   <th scope="row" className="text-left">
                     <button type="button" className="btn py-0 px-2 text-[11px]" aria-pressed={lod?.current === l.level} onClick={() => viewer.lod?.setManualLevel(l.level)} title={l.method} aria-label={`Show level of detail ${l.level} (${l.method})`}>LOD {l.level}</button>
                   </th>
@@ -120,8 +120,8 @@ export function LODControl({ job, viewer, artifacts, lod, busy, onRun }) {
             </tbody>
           </table>
           <p className="kicker normal-case tracking-normal">Error: {manifest.geometricErrorDefinition} ({manifest.geometricErrorUnits}).</p>
-          {manifest.skipped.map((s) => <p key={s.level} className="text-xs text-amber-ui">LOD {s.level} skipped: {s.reason}</p>)}
-          {manifest.warnings.map((w) => <p key={w} className="text-xs text-amber-ui">{w}</p>)}
+          {manifest.skipped.map((s) => <p key={s.level} className="text-xs text-warn">LOD {s.level} skipped: {s.reason}</p>)}
+          {manifest.warnings.map((w) => <p key={w} className="text-xs text-warn">{w}</p>)}
           <Toggle checked={Boolean(viewer?.wireframe)} label="Wireframe" onChange={(v) => { viewer.setWireframe(v); setManifest({ ...manifest }); }} />
           <div className="flex flex-wrap gap-1">
             {manifest.levels.filter((l) => l.level > 0).map((l) => (

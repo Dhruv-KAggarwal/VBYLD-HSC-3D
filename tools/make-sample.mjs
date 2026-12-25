@@ -1,7 +1,7 @@
 /**
  * Assemble the sample reconstruction that ships inside the installer.
  *
- * Copies a finished run out of output/latest into desktop/sample, which
+ * Copies a chosen run out of output/sample-source into desktop/sample, which
  * electron-builder maps to app/output/latest -- exactly where server.mjs looks
  * for the pseudo-job it serves under the id "sample". That makes the app open on
  * something real on a machine that cannot reconstruct, instead of an empty
@@ -10,7 +10,7 @@
  * Keep the result small: it is in every download. The mesh is the big one, so
  * this reports the total and warns when it grows past what is reasonable to ship.
  *
- *   node tools/make-sample.mjs [--from output/latest]
+ *   node tools/make-sample.mjs [--from output/sample-source]
  */
 
 import { cp, mkdir, rm, readdir, stat } from 'node:fs/promises';
@@ -23,7 +23,7 @@ const argOf = (name, fallback) => {
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
 };
 
-const from = projectPath(...argOf('from', 'output/latest').split(/[/\\]/));
+const from = projectPath(...argOf('from', 'output/sample-source').split(/[/\\]/));
 const into = projectPath('desktop', 'sample');
 const BUDGET_MB = 40;
 

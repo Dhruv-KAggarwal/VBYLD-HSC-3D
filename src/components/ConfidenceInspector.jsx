@@ -10,7 +10,7 @@ const level = (value) => {
 };
 
 export function ConfidenceInspector({ record, videos, approximate }) {
-  if (!record) return <div className="panel p-3 text-xs text-mist-400">Click a surface on the model to inspect its evidence.</div>;
+  if (!record) return <div className="panel p-3 text-xs text-muted">Click a surface on the model to inspect its evidence.</div>;
   const supporting = videos?.filter((_, i) => record.videoMask & (1 << i)) || [];
   const availability = record.availability >= 80 ? 'High' : record.availability >= 50 ? 'Partial' : 'Insufficient';
   return (
