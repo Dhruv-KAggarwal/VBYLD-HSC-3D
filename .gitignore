@@ -24,6 +24,7 @@ engines/*.tar.gz
 # MP4 that may legitimately be checked in is a small documentation sample.
 *.mp4
 !docs/*.mp4
+!website/static/media/*.mp4
 *.mov
 *.m4v
 *.mkv
